@@ -1,118 +1,257 @@
-# Mindmap NextGen 导出功能开发记录(最终版)
+# 项目交接文档 — Mindmap NextGen (HTML Export)
 
-> 状态:**HTML 导出功能已完成并验证满意**。PNG/SVG 导出经多轮尝试后决定**移除**,仅保留 HTML(交互式、公式正常、支持 Obsidian 嵌入)。
-> 本文档是开发全程的技术沉淀,供后续维护/发布参考。
+> 最后更新:2026-12-26
+> 用途:让下一轮接手的模型/开发者快速掌握:目标、已验证的决策、当前状态、待办、约束和操作入口。
+> 详细技术复盘见本文档"关键约束"与第 6 节;CI/CD 教学笔记 `GITHUB-ACTIONS-NOTES.md` 已移出工作区(不在本仓库)。
 
 ---
 
-## 1. 最终结果
+## 1. 项目目标
 
-- ✅ **导出为 HTML**:右键菜单 → "Export as HTML",生成独立交互式 HTML(需联网,CDN 渲染),与 Obsidian 内渲染一致:
-  - markdown 导图(可折叠/缩放)
-  - **公式**(katex CDN 同步加载)
-  - **嵌入块**(`![[file#^block]]` / `[[file#标题]]` 直接显示;ad-note 转 Obsidian callout 样式)
-  - **图片**(`![[img.png|300]]` / `[[img.png]]` 转 base64 内嵌,支持宽度参数)
-  - **字体**(跟随 Obsidian 正文字体 `--font-text-override`)
-- ❌ **PNG / SVG**:经多轮尝试(纯 SVG 降级方案、基于 HTML 渲染的 iframe 方案)均不满足要求,已按决定**从代码中移除**,菜单仅保留 HTML。
+基于 [verocloud/obsidian-mindmap-nextgen](https://github.com/verocloud/obsidian-mindmap-nextgen) 的 Obsidian 插件 fork,目标:
 
-## 2. 最终代码架构(HTML 导出)
+1. **HTML 导出**:右键导图 Tab → "Export as HTML",生成独立、交互式(可折叠/缩放)的 HTML,内容与 Obsidian 内渲染一致(公式、嵌入块、图片、字体、callout 样式)。
+2. **`Open mindmap` 命令**:命令面板直接选择带 `#mindmap` 标签的笔记打开固定式导图(无需先打开笔记),输入时模糊搜索全部笔记,无标签时确认后强行打开。
+3. **可发布**:fork 到个人仓库并按 Obsidian 插件规范发布(已完成 v2.1.0 发布)。
 
-```
-右键菜单 → renderer-tab.downloadHtml()
-  → 动态 import('src/rendering/screenshot')(懒加载,插件启动更轻)
-  → downloadHtml({ markdown, sourcePath, filename, title, titleAsRootNode })
-    → preprocessMarkdown(markdown, sourcePath, embeds)
-        · bulletifyBareEmbeds:裸行嵌入 → 列表项(markmap 丢弃裸段落)
-        · 图片 [[...]] / ![[...]] → <img src="data:base64" width="参数|全局设置">
-        · 嵌入块 → <mmng-embed data-index="N"> + embeds 数组(JSON/base64 传递)
-        · [[普通链接]] → <a>
-        · buildEmbed:读目标文件 → extractBlock(块/标题提取)→ 递归预处理
-    → extractCalloutCss():探针 .callout 元素提取 Obsidian callout 真实样式
-    → extractTextFont():读取 --font-text-override 正文字体
-    → renderHtml():生成独立 HTML 模板(CDN: d3@7 + markmap-view/lib 0.18.12 + katex 0.16.18)
-        · 内嵌 mmngEmbeds 数组(base64 编码,避免转义破坏 JS)
-        · <mmng-embed> 自定义元素:connectedCallback 用页面内 markdown-it 渲染
-        · ad-note 围栏 → callout div(renderEmbedMd)
-        · 渲染完成设 document.body.dataset.mmngReady(供 iframe 导出用,已弃用)
-  → downloadBlob 下载 .html
-```
+**当前已完成并发布 v2.1.0**。下一阶段需求见第 6 节(暗色主题、离线本地化、HTML 导出设置项重组)。
 
-## 3. 已解决的技术难点(含多轮迭代,省得重踩)
+---
 
-### 3.1 markdown 预处理
-1. **无 frontmatter 文件 body 为空**:`getFrontMatterInfo` 的 `contentStart` 无 frontmatter 时为 0 → 导出必须用**完整 markdown 原文**,不是 `splitMarkdown().body`。
-2. **katex 同步加载**:markmap-lib 的 katex 插件在 `transform()` 时同步调 `katex.renderToString` → HTML 模板必须**同步 `<script>` 加载 katex**,否则公式不转换。
-3. **markmap 丢弃裸段落**:裸行(非标题/列表)不会成为节点 → 裸行嵌入需转列表项(`bulletifyBareEmbeds`)。
-4. **并发循环引用误判**:`replaceAsync` 用 `Promise.all` 并发处理所有匹配,`visited` 集合会误判"正在处理中的文件"为循环引用 → 改为**串行 + 从后往前**替换。
-5. **HTML 属性不能带换行**:`data-md` 属性值含换行会破坏 markdown-it 解析(整个文档错乱)→ 嵌入内容改用 **embeds 数组**(base64 编码注入,`const mmngEmbeds = JSON.parse(decodeURIComponent(escape(atob("..."))))`),标签只留 `data-index`。
+## 2. 已确认决策(含理由与被否决选项)
 
-### 3.2 块提取 `extractBlock`(最曲折的部分)
-Obsidian 块引用有**多种形态**,需要分别处理:
-- **独立 id 行**(`^id` 单独一行,块在 id 上方,如 ad-note 代码块)→ 向上扩展(含围栏代码块)
-- **行尾 id**(`内容 ^id`,块从该行开始)→ **向上不扩展**,只向下
-- **向下扩展**:只含**缩进比 id 行更深**的行(嵌套列表子项);**同级列表项是新的块**,排除
-- **列表块**:列表标记行 + 缩进行连续识别
-- 块边界:空行 / 标题 / 普通段落 / 围栏代码块
+**决策 1:导出格式只保留 HTML,移除 PNG/SVG。**
+理由:PNG/SVG 经多轮方案均不满足要求(文字截断、公式错乱、黑块、样式丢失、html-to-image 不可用);HTML 的公式/交互/嵌入/字体全部验证满意,用户明确"对现在的导出结果挺满意的"。
+被否决的选项:纯 SVG 降级方案(foreignObject → text/image,公式显示 LaTeX 源码、样式简化,用户嫌丑);基于 HTML 渲染的 iframe + html-to-image 方案(用户反馈"完全不可用")。
 
-验证场景(全部通过):ad-note、首行 id + 子项 + 同级排除、中间层级 id 只向下、独立 id 向上含列表/代码块。
+**决策 2:HTML 导出采用"独立 HTML + CDN 渲染"路线,而不是序列化 Obsidian DOM 或内联全部样式。**
+理由:独立 HTML 不依赖 Obsidian 样式体系,公式、折叠、缩放、嵌入全部可用;序列化 DOM 需要内联 Obsidian 样式,was 多轮失败(样式丢失、字体、katex 双份)。
+被否决的选项:序列化 Obsidian DOM + 递归内联计算样式(SVG 路线,已失败);纯 SVG 元素(第 1 条)。
 
-### 3.3 导出 HTML 模板的转义坑(重要!)
-- **模板字符串里不能写 `</script>`**:webpack/esbuild 会转义成 `<\/script>`,若 TS 源里写普通 `</script>`,构建产物转义层数错乱 → 生成的 HTML 里 script 标签不闭合 → **整页 `Invalid or unexpected token`**。
-- **模板 JS 里避免反斜杠转义序列**(`\\s`、`\n` 等):esbuild 编译模板时二次转义会破坏生成代码 → 用 `String.fromCharCode(96/10)` 代替反引号/换行,`indexOf/slice` 代替正则。
-- **注释里不能有反引号**:模板字符串内的注释含 ```` ``` ```` 会提前终止模板字符串。
-- 嵌入内容(base64)与转义安全:`toJsString` / `escapeHtml` 的使用边界要清楚。
+**决策 3:嵌入块内容用 `embeds` 数组(markdown 原文、base64 编码注入 `<script>`)传递,页面内用 markmap 自带 markdown-it 渲染,而不是 data-md/data-html 属性,也不是 Obsidian MarkdownRenderer。**
+理由:data-md 属性含换行会破坏 markdown-it 解析(整个页面语法错误);Obsidian 的 `MarkdownRenderer.renderMarkdown` 在导出时返回空内容(component 生命周期问题,已尝试 `component.load()` 无效);base64 数组彻底避开转义问题。
+被否决的选项:`<mmng-embed data-md="...">`(换行解析失败);`data-html`(同上);Obsidian MarkdownRenderer(返回空)。
 
-### 3.4 其他
-- **callout 样式**:导出时探针 `.callout` 元素,`getComputedStyle` 提取真实样式(背景/边框/圆角/标题),生成 `.mmng-callout` CSS 注入模板。
-- **正文字体**:读 `--font-text-override` → `--font-text` → body fontFamily。
-- **图片**:Obsidian `app://` 协议导出后不可用 → `app.vault.readBinary` 转 base64;宽度优先级 `|参数` > 全局 `htmlImageWidth` 设置。
-- **pnpm 11**:`patchedDependencies`/`overrides`/`allowBuilds` 迁移到 `pnpm-workspace.yaml`(见 5.2)。
-- **webpack-cli 6 + Node 22**:`.mts` 配置无法加载 → `webpack.config.js`(纯 JS 等价物)。
-- **markmap 折叠**:`payload.fold` 不会被 `setData(initialExpandLevel: -1)` 清除 → 静态导出需 `clearFolds`(旧方案遗留,当前 HTML 导出不涉及)。
+**决策 4:块引用提取规则——独立 id 行向上扩展、行尾 id 向下扩展、向下只含更深缩进(排除同级)。**
+理由:Obsidian 真实写法多种:ad-note 的 `^id` 是独立行(块在上方);`内容 ^id` 是行尾 id(块从该行开始);嵌套列表子项缩进更深,同级列表项属于另一个块。多轮 bug 后逐一验证。
+被否决的选项:固定向上扩展(首行 id 会把上方整棵列表包含进来);固定向下扩展(会把同级 2./3. 也包含进来)。
 
-## 4. 当前代码状态
+**决策 5:callout 样式通过"探针 `.callout` 元素 + getComputedStyle"在导出时提取 Obsidian 真实样式。**
+理由:用户要求与 Obsidian 外观协调;手写样式不协调。
+被否决的选项:手写固定 `.mmng-callout` 样式(用户反馈"有点不协调")。
 
-- `src/rendering/screenshot.ts`:仅 `downloadHtml`(约 500 行,含预处理/模板/工具)
-- `src/rendering/renderer-tab.ts`:仅 `downloadHtml`(**动态 import** 懒加载导出模块)
-- `src/views/view.ts`:菜单仅 "Export as HTML"(`file-code` 图标)
-- `src/translation/{en,zh-simplified,zh-traditional}.ts`:`menu.export.html`
-- `package.json`:已移除 `html-to-image`(PNG 方案遗留)
-- 验证脚本:`test-embed-e2e.mjs`(预处理 + 块提取 + markmap 转换全链,mock Obsidian)、`test-preprocess.mjs`(纯函数)
+**决策 6:正文字体跟随 Obsidian 的 `--font-text-override`(fallback `--font-text` / body fontFamily)。**
+理由:用户要求导出字体使用 Obsidian 正文字体;且用户以后可能改字体。
+被否决的选项:固定字体;不处理字体。
 
-## 5. 环境/构建备忘
+**决策 7:图片 `![[img|w]]` 与 `[[img|w]]` 一律转 base64 直接预览(不再 hover),宽度优先级 `|参数` > 全局 `htmlImageWidth` 设置。**
+理由:用户反馈 hover 浮层图片固定 300px 不随缩放;用户接受"直接 base64 预览"的备选方案。
+被否决的选项:`[[img]]` hover 预览(页面缩放不跟随);不内嵌 base64(app:// 协议导出后不可用)。
 
+**决策 8:`Open mindmap` 命令:标签匹配去掉 `#` 后比较 `mindmap`,同时检查 inline tag 与 frontmatter tags;空输入显示 #mindmap 笔记,输入时搜索全部笔记;无标签弹确认框;以普通标签页打开(不分屏)。**
+理由:用户明确需求(标签固定 mindmap、输入不限定标签、无标签确认、普通标签页)。
+被否决的选项:只匹配 inline tags(用户 frontmatter 标签漏掉);严格匹配 `#mindmap` 字符串(格式差异不匹配);`FuzzySuggestModal`(空输入/有输入无法动态换数据源);分屏打开(用户要求普通标签页)。
+
+**决策 9:发布流程用 fork + GitHub Actions Release(`softprops/action-gh-release@v2`),插件改名并改 id。**
+理由:旧 action(create-release@v1 / upload-release-asset@v1)已弃用;fork 保留原项目历史与归属;用户选择新插件 id/name/version。
+被否决的选项:手动网页发布(可接受但非自动);保留原插件 id(与原版冲突,社区库会拒);沿用旧 action(失效)。
+
+**决策 10:版本从 2.0.0 → 2.1.0(2.0.0 tag 已用过,2.1.0 为本次小更新)。**
+理由:用户指定。
+被否决的选项:重复使用 v2.0.0。
+
+---
+
+## 3. 当前状态
+
+**代码(分支 `main`,commit `a1023ef`,tag `v2.1.0`,已 push 到 origin `WangYLon/obsidian-mindmap-nextgen-html`):**
+
+- ✅ HTML 导出(菜单:Export as HTML;菜单项只剩这一项导出)
+  - markdown 预处理:`preprocessMarkdown`(图片 base64 + 宽度、嵌入块 → `<mmng-embed data-index>` + embeds 数组、`bulletifyBareEmbeds`、普通 wikilink → a)
+  - 块提取:`extractBlock`(独立 id 向上 / 行尾 id 向下 / 更深缩进子项 / 同级排除 / 标题引用 / 整文件)
+  - callout:导出时 `extractCalloutCss()` 探针提取;ad-note 围栏 → callout div(`renderEmbedMd`)
+  - 字体:`extractTextFont()` 读 `--font-text-override`
+  - 模板:CDN `d3@7` + `markmap-view@0.18.12` + `markmap-lib@0.18.12` + `katex@0.16.18`(同步加载 katex)
+  - 导出模块懒加载:`renderer-tab` 里 `await import('src/rendering/screenshot')`
+- ✅ `Open mindmap` 命令(`mindmapnextgen:open-by-tag`):`MindmapSuggestModal` + `ConfirmOpenMindmapModal`(`src/views/mindmap-suggest.ts`),翻译三语言,普通标签页打开(`leafManager.new(file, true)`)
+- ✅ 发布流程:`.github/workflows/release.yml` → `softprops/action-gh-release@v2`,`permissions: contents: write`,`pnpm install --no-frozen-lockfile`,上传 zip + 三件套
+- ✅ 版本文件:`manifest.json` id=`obsidian-mindmap-nextgen-html`, name=`Mindmap NextGen (HTML Export)`, version=`2.1.0`;`versions.json` 含 `"2.1.0": "1.0.0"`
+- ✅ v2.1.0 Release 已由 Actions 成功创建(assets:zip / main.js / manifest.json / styles.css)
+- ✅ 验证脚本:`test-embed-e2e.mjs`(mock Obsidian 的预处理+块提取+markmap 转换全链)、`test-preprocess.mjs`(纯函数);`test-export.mjs` 是旧 PNG/SVG 方案(纯 SVG/iframe)的验证脚本,已过时但仍存在
+- ✅ README 已更新导出章节(尚未包含 Open mindmap 命令说明)
+
+**工作区**:当前只有 `EXPORT-WORK-NOTES.md` 被修改(未提交);`GITHUB-ACTIONS-NOTES.md` 已移出工作区;无其他未跟踪文件(以 `git status` 为准)。
+
+---
+
+## 4. 未完成项(状态 / 依赖)
+
+| # | 项目 | 状态 | 依赖 |
+|---|---|---|---|
+| 1 | HTML 导出暗色主题(dark/light 设置 + 画布/文字配色 + 嵌入块白字白底问题) | 待做 | 确认暗色来源与 callout 样式提取策略(见 6.1) |
+| 2 | HTML 导出本地化/离线资源(localize 设置) | 待做 | 选定内联方案(导出时 fetch vs 打包进插件)、字体处理、体积评估(见 6.2) |
+| 3 | 设置项重组:新建"HTML 导出"小节,移出 `htmlImageWidth` 并加入 dark/light、localize | 待做 | 1、2 的字段设计确定;三语言翻译 |
+| 4 | 截图设置(screenshotBgColor/screenshotTextColor 等)在 PNG 移除后已无实际用途 | 待确认 | 用户决定清理/隐藏/保留 |
+| 5 | README 完善(补 Open mindmap 命令、导出截图、安装/发布说明) | 待做 | — |
+| 6 | LICENSE 文件(仓库无 LICENSE) | 待确认 | 用户确认原项目许可;社区发布需要 |
+| 7 | 提交 Obsidian 社区插件库(PR 到 obsidianmd/obsidian-releases) | 待做 | 5、6 完成 + 满足社区规范 |
+| 8 | 版本 2.2.0(下一次发布) | 待做 | 新功能完成;改 manifest/versions + tag |
+
+---
+
+## 5. 下一步建议
+
+1. **先与用户确认两个新功能的关键选择**(第 6 节末尾的"待确认"问题):主题是否要 `auto`(跟随 Obsidian 当前主题)、本地化方案 A/B、katex 字体是否内嵌。
+2. **实现顺序**:设置项结构(新"HTML 导出"小节 + 卡片)→ 暗色主题 → 本地化资源 → 翻译 → 测试(手动导出 + 回归脚本)→ 版本 2.2.0。
+3. 每次改导出模板后,注意"关键约束"里的转义规则,防止再次出现 `Invalid or unexpected token`。
+4. 验证时至少覆盖:嵌套列表(同级排除)、ad-note callout、图片宽度、公式、暗色下的嵌入块可读性、离线打开(断网)渲染。
+5. 发布:改 `manifest.json`/`versions.json` → `pnpm run build` → `git tag v2.2.0 && git push origin v2.2.0`(Actions 自动发 Release)。
+
+---
+
+## 6. 新功能初步设想(仅设想,未动代码)
+
+### 6.1 HTML 导出暗色主题(dark / light)
+
+**要解决的问题**:Obsidian 暗色主题下,嵌入块 `![[xxx]]` 的 callout 文字是白色,而导出 HTML 画布背景是白色 → 白字白底,不好看。用户希望可选 dark 或 light。
+
+**初步设想**:
+- 设置项 `htmlExportTheme: 'light' | 'dark'`(是否加 `auto` 待确认);默认建议 `light` 或 `auto`(待确认)。
+- 导出时按选择注入主题:
+  - light:画布背景白、文字深色(css `color` 与 `--markmap-*` 变量);
+  - dark:画布背景深色、文字浅色;markmap 有 `.markmap-dark` 类(插件内 `isDarkMode` 时给 body 加过),导出 HTML 可复用:`<body class="markmap-dark">` 并注入对应背景/文字 CSS。
+- **白字白底来源排查**:`extractCalloutCss()` 提取的是 **当前 Obsidian 主题**下的 callout 样式;暗色主题下 callout 文字为浅色,而模板背景未跟随 → 需确认(待确认)是 callout 文字色还是 markmap 文本色导致。可选做法:
+  1. 导出主题与 Obsidian 当前主题解耦:根据 `htmlExportTheme` 固定两套颜色(最稳,但 callout 颜色可能与 Obsidian 视觉不完全一致);
+  2. 导出时强制临时切换 Obsidian 主题再提取 callout 样式(复杂、闪烁,不推荐);
+  3. 只覆盖文字色/背景,保留提取的 callout 边框色(折中,待评估)。
+- 相关文件:`settings/filesystem.ts`(新字段+默认值)、`settings/components/pages.ts`(设置控件)、`translation/*`、`src/rendering/screenshot.ts`(模板背景/文字与 `.markmap-dark`)。
+
+**待确认**:默认主题;是否提供 auto;暗色时背景/文字具体色值(用 Obsidian 主题色还是固定色)。
+
+### 6.2 HTML 导出本地化(localize,离线可看)
+
+**要解决的问题**:导出 HTML 目前引用 CDN(`d3@7`、`markmap-view@0.18.12/dist/browser/index.js`、`markmap-lib@0.18.12/dist/browser/index.iife.js`、`katex@0.16.18` 的 css+js),打开需联网。用户希望可选"本地化"后,资源直接嵌入 HTML,断网也能渲染。
+
+**现有 CDN 常量**(`src/rendering/screenshot.ts` 顶部,版本与 `package.json` 同步):
+`D3_CDN`、`MARKMAP_VIEW_CDN`、`MARKMAP_LIB_CDN`、`KATEX_VERSION`、`KATEX_CDN`。
+
+**可选方案**:
+- **方案 A(导出时 fetch 内联)**:导出时用 `fetch` 下载上述资源文本,替换 `<script src>`/`<link>` 为内联 `<script>`/`<style>`。优点:实现简单、不增大插件体积;缺点:导出当下仍需联网。
+- **方案 B(打包进插件)**:把资源作为字符串/资源随插件打包入 `main.js`(webpack 资源导入或独立 chunk),完全离线导出。优点:离线导出也可用;缺点:`main.js`/插件体积增大、加载变慢,需评估资源体积;webpack 当前 `LimitChunkCountPlugin({ maxChunks: 1 })`(单 chunk),拆 chunk 需调整配置。
+- 用户需求是"导出的 HTML 不联网也能看",**方案 A 已满足**(导出时联网,之后离线可看);是否要求"离线也能导出"待确认。
+
+**需要一并处理**:
+- **KaTeX 字体**:`katex.min.css` 内有 `fonts/*.woff2` 的 `@font-face` 相对路径。内联 css 时字体地址会失效 → 需把字体转 base64 嵌入 css(体积大)或接受字体回退(待确认)。
+- **资源版本**:必须与 `package.json` 的 markmap/katex 版本一致;升级依赖时同步改。
+- **体积**:d3(~280KB)+ markmap-view/lib(各数百 KB)+ katex css/js(~280KB)+ 字体(可选数 MB)→ 导出 HTML 可能增大数 MB。
+- 相关文件:`src/rendering/screenshot.ts`(模板/常量)、`settings/filesystem.ts` + `pages.ts` + 翻译(设置开关)。
+
+**待确认**:方案 A 还是 B;字体是否内嵌;开关默认值(建议默认关闭以保持兼容,待确认)。
+
+### 6.3 设置项结构(用户要求)
+
+新增 **"HTML 导出"设置小节**(与现有"截图"小节并列),包含:
+
+| 设置项 | 字段(建议) | 说明 |
+|---|---|---|
+| HTML 导出图片宽度 | `htmlImageWidth` | **从"截图"小节移出**(当前已存在,默认 300) |
+| HTML 导出主题 | `htmlExportTheme`(dark/light,auto 待确认) | 新增 |
+| 本地化资源 | `htmlExportLocalize`(boolean,名称/文案待确认) | 新增 |
+
+- 涉及:SectionHtmlExportHeading(新翻译)、HtmlImageWidth 迁移、新字段默认值(`settings/filesystem.ts`)、三语言文案。
+- 现有"截图"小节其余设置(screenshotBgColor / screenshotTextColor 等)在 PNG 移除后**可能已无用**,是否清理由用户决定(待确认,见未完成项 4)。
+
+---
+
+## 7. 关键约束(踩过的坑,别再踩)
+
+1. **导出 HTML 模板的转义规则**(`renderHtml` 模板字符串内):
+   - 不能出现裸反引号(注释里也不行——```` ``` ```` 会提前终止模板字符串);
+   - 模板 JS 里避免反斜杠转义序列(`\\s`、`\n` 等),用 `String.fromCharCode(96/10)`、`indexOf/slice` 替代;
+   - 不要在 TS 模板字符串里直接写 `</script>`(webpack/esbuild 转义层数错乱 → 生成 HTML 的 script 不闭合 → `Invalid or unexpected token`);当前模板保持无转义的 `<script>`/`</script>` 写法(已验证成功,勿随意改)。
+2. **块提取规则**:独立 id 行(`^id`)向上含上方块(代码块/列表);行尾 id(`内容 ^id`)从该行开始、向上不扩展;向下只含**缩进更深**的子项,同级列表项排除;边界=空行/标题/围栏代码块。
+3. **嵌入内容**用 embeds 数组 + base64 注入(`JSON.parse(decodeURIComponent(escape(atob("..."))))`),标签只留 `data-index`;不要回到 data-md/data-html 属性(换行/转义问题)。
+4. **katex 必须同步加载**:模板里 katex `<script>` 要在 markmap transform 之前(markmap-lib 数学插件在 transform 时同步调 `katex.renderToString`)。
+5. **`replaceAsync` 必须串行 + 从后往前**(并发 `Promise.all` 会让 `visited` 误判循环引用)。
+6. **图片**:base64 内嵌(Obsidian `app://` 导出后不可用);宽度 = `|参数` > `htmlImageWidth`。
+7. **字体**:`extractTextFont()` 读 `--font-text-override` → `--font-text` → body fontFamily。
+8. **CDN 版本**:`markmap-* 0.18.12`、`katex 0.16.18`,与 `package.json` 同步;升级依赖时必须同步改模板常量。
+9. **pnpm 11**:配置在 `pnpm-workspace.yaml`(`patchedDependencies` obsidian.patch、`overrides` callbag、`allowBuilds` esbuild);CI 里安装用 `pnpm install --no-frozen-lockfile`。
+10. **webpack 配置**:用 `webpack.config.js`(不是 `.mts`,Node < 23.6 无法加载 .mts);构建命令 `pnpm run build`。
+11. **插件标识**:id=`obsidian-mindmap-nextgen-html`;版本号 `manifest.json`/`versions.json`/git tag 三者必须一致。
+12. **Release workflow**:`softprops/action-gh-release@v2` + `permissions: contents: write`(否则 403);tag 触发用的是 **tag 指向 commit 里的 workflow 文件** → 改 workflow 后需把 tag 移动到新 commit;workflow 被禁用时 push tag 不触发。
+13. **Open mindmap 标签匹配**:同时查 `metadataCache.getFileCache().tags`(inline)与 `frontmatter.tags`,去掉 `#` 后与 `mindmap` 比较(大小写不敏感)。
+14. **导出 HTML 当前需联网**(CDN);这是第 6.2 节要解决的点。
+
+---
+
+## 8. 重要文件 / 命令 / 链接
+
+### 关键文件
+| 文件 | 作用 |
+|---|---|
+| `src/rendering/screenshot.ts` | **核心**:HTML 导出(`downloadHtml`、`preprocessMarkdown`、`buildEmbed`、`extractBlock`、`extractCalloutCss`、`extractTextFont`、`renderHtml`、CDN 常量) |
+| `src/rendering/renderer-tab.ts` | 保存 markdown/file/设置;`downloadHtml`(动态 import 导出模块) |
+| `src/views/view.ts` | 导图 Tab 右键菜单(仅 Export as HTML + 其他原有项) |
+| `src/views/mindmap-suggest.ts` | `Open mindmap` 弹窗 + 无标签确认框 + 标签匹配/模糊搜索 |
+| `src/views/leaf-manager.ts` | `leafManager.new(subject, asTab)`(asTab=true → 普通标签页) |
+| `src/core/events.ts` | 命令注册(`commandOpenByTag` 等) |
+| `src/views/event-listeners.ts` | 命令订阅(打开 SuggestModal) |
+| `src/settings/filesystem.ts` | 全局设置默认值/类型(`htmlImageWidth` 等) |
+| `src/settings/components/pages.ts` | 设置面板(现有"截图"小节、`HtmlImageWidth` 组件 → 待迁移到新"HTML 导出"小节) |
+| `src/translation/{en,zh-simplified,zh-traditional}.ts` | 三语言文案(`menu.export.html`、`commands.openMindmap`、`mindmapModal` 等) |
+| `manifest.json` / `versions.json` | 插件标识与版本(2.1.0) |
+| `.github/workflows/release.yml` | 自动发布(tag 触发) |
+| `webpack.config.js` / `pnpm-workspace.yaml` | 构建/pnpm 11 配置 |
+| `test-embed-e2e.mjs` / `test-preprocess.mjs` | 回归测试(mock Obsidian) |
+| `README.md` | 功能说明(已含 Export as HTML 章节;未含 Open mindmap 命令) |
+| `test-export.mjs` | 旧 PNG/SVG 方案验证脚本,已过时(可删除,待确认) |
+| `GITHUB-ACTIONS-NOTES.md` | CI/CD 教学笔记(已移出工作区,不在本仓库) |
+
+### 常用命令
 ```bash
-pnpm install                 # 需要 pnpm-workspace.yaml 存在(pnpm 11)
-pnpm run build               # webpack --mode production;产物 main.js
-node test-embed-e2e.mjs      # 回归测试
-node test-preprocess.mjs     # 纯函数测试
+pnpm install                          # 需 pnpm-workspace.yaml(pnpm 11)
+pnpm run build                        # webpack --mode production → main.js
+node test-embed-e2e.mjs               # 预处理/块提取/markmap 转换全链回归
+node test-preprocess.mjs              # 纯函数回归
+git tag v2.2.0 && git push origin v2.2.0   # 触发 Actions 发布
+# 本沙箱环境 SSH 需绕过: GIT_SSH_COMMAND="ssh -F /dev/null" git push ...
 ```
 
-### 5.1 构建环境(相对原项目改动)
-- `webpack.config.mts` → `webpack.config.js`(Node < 23.6 无法加载 .mts)
-- `pnpm-workspace.yaml`(pnpm 11 配置迁移)
+### 链接
+- 仓库:https://github.com/WangYLon/obsidian-mindmap-nextgen-html
+- Releases:https://github.com/WangYLon/obsidian-mindmap-nextgen-html/releases
+- Actions:https://github.com/WangYLon/obsidian-mindmap-nextgen-html/actions
+- 原项目:https://github.com/verocloud/obsidian-mindmap-nextgen
+- Markmap:https://markmap.js.org/ ;KaTeX:https://katex.org/
+- `softprops/action-gh-release`:https://github.com/softprops/action-gh-release
+- Obsidian 社区插件库:https://github.com/obsidianmd/obsidian-releases
 
-### 5.2 `pnpm-workspace.yaml`
-```yaml
-patchedDependencies:
-  obsidian: patches/obsidian.patch
-overrides:
-  callbag: ^1.5.1
-allowBuilds:
-  esbuild: true
-```
+---
 
-## 6. 发布待办(未执行)
+## 9. Git 记录(本次开发相关 commit;更早为原项目 400+ 历史)
 
-- [ ] `manifest.json`:按发布方式更新(id/name/version/description/minAppVersion/author)
-- [ ] `versions.json`:新版本映射(社区发布需要)
-- [ ] `README.md`:更新功能说明(HTML 导出)、"More options" 菜单章节(删 Copy screenshot)、截图、badges
-- [ ] 确认 LICENSE 与原作者版权(本仓库 fork 自 verocloud/obsidian-mindmap-nextgen,发布前检查许可)
-- [ ] 发布前重新 `pnpm run build`(main.js 是编译产物)
+> 起点:`724172b pause for export feature`;当前 `HEAD = a1023ef`,tag `v2.1.0`,origin main 已同步。
+> `87750f7` 被 tag `v2.0.0`。
 
-## 7. 已知限制(可接受的降级)
+| commit | 主要涉及 |
+|---|---|
+| `724172b` pause for export feature | 导出功能第一版(三格式骨架)、`webpack.config.js`、`pnpm-workspace.yaml`、`EXPORT-WORK-NOTES.md`、`test-export.mjs`、`.npmrc` |
+| `39d2849` opt HTML export feature | HTML 预处理(图片/嵌入)、`htmlImageWidth` 设置、测试脚本更新 |
+| `80cc49d` only embed block export bug | 块嵌入修复(块提取、并发/转义问题),设置与翻译补充 |
+| `447e69e` can render embed block except css | 嵌入块可渲染(纯 SVG 降级阶段的样式未统一);新增 `test-embed-e2e.mjs` |
+| `290e19b` embed block for callout can render but uncoordinated | callout 渲染但样式不协调(样式提取) |
+| `82484fd` nested list can be renderd but over lisst | 嵌套列表可渲染但提取越界(向下扩展) |
+| `0a39cb5` HTML export basic feature done | HTML 导出基础完成(同级排除等) |
+| `5e3c6f0` Solve the problem of nested list upward out of bounds | 区分独立 id 行/行尾 id,修复向上越界 |
+| `a866f90` Discard png/svg... | 移除 PNG/SVG,仅保留 HTML(删 414 行) |
+| `87750f7` ready to fork and push (tag v2.0.0) | manifest 改名/version 2.0.0、README、versions.json、EXPORT-WORK-NOTES 整理 |
+| `4e12d89` Add 'Open mindmap' command | 新命令:标签选择/模糊搜索/无标签确认/普通标签页/翻译/空态 |
+| `e07b3d2` Release 2.1.0: modernize release workflow | manifest/versions 2.1.0;release.yml → softprops/action-gh-release@v2 |
+| `a1023ef` ci: add contents:write permission (tag v2.1.0) | workflow 增加 `permissions: contents: write`,修复 403 |
 
-- 导出的 HTML **需联网**(CDN:d3/markmap/katex)
-- callout 的 Obsidian 特有语法(`> [!note]` 等)按 markdown-it 标准渲染;`ad-note` 围栏转 callout 样式
-- 图片转 base64 → HTML 文件较大(照片级图片会明显增大)
-- 打开者的电脑没有用户正文字体时回退系统字体
+---
+
+## 10. 给下一轮模型的启动提示
+
+先向用户确认:①暗色主题是否加 auto、默认值与配色来源;②本地化选"导出时 fetch 内联"(简单、导出时需联网)还是"打包进插件"(离线导出、体积大),katex 字体是否内嵌。之后按"设置项 → 暗色 → 本地化 → 翻译 → 测试"实现,遵守第 7 节转义/块提取约束,升 2.2.0 发布。工作区仅 EXPORT-WORK-NOTES.md 有未提交修改。
