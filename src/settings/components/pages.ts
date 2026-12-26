@@ -233,6 +233,23 @@ const HtmlImageWidth = SettingComponent({
   control: numberText('300'),
 })
 
+// -- SectionHtmlExport -- //
+
+const SectionHtmlExportHeading = Heading(
+  strings.settings.sectionHeadings.htmlExport.heading,
+  strings.settings.sectionHeadings.htmlExport.subHeading,
+)
+
+const HtmlExportThemeSetting = SettingComponent({
+  name: strings.settings.settings.htmlExportTheme.name,
+  description: strings.settings.settings.htmlExportTheme.description,
+  key: 'htmlExportTheme',
+  control: dropdown(
+    ['light', strings.settings.settings.htmlExportTheme.light],
+    ['dark', strings.settings.settings.htmlExportTheme.dark],
+    ['auto', strings.settings.settings.htmlExportTheme.auto])
+})
+
 const ScreenshotBackgroundStyle = (settings: Pick<GlobalSettings, 'screenshotBgStyle' | 'screenshotBgColor'>) =>
   HtmlComponent(new Setting(createFragment())
     .setName(strings.settings.settings.screenshotBgStyle.name)
@@ -338,7 +355,11 @@ const GlobalPage = () => fragment([
     SectionScreenshotsHeading(),
     ScreenshotTextColor(globalSettings),
     ScreenshotBackgroundStyle(globalSettings),
+  ]),
+  fragment([
+    SectionHtmlExportHeading(),
     HtmlImageWidth.global(),
+    HtmlExportThemeSetting.global(),
   ]),
   fragment([
     SectionMarkmapHeading(),

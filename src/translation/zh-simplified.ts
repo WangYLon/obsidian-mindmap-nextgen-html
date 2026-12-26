@@ -57,6 +57,10 @@ export default {
         heading: '截图',
         subHeading: '选择你想要的截图样式',
       },
+      htmlExport: {
+        heading: 'HTML 导出',
+        subHeading: '导出 HTML 文件的设置',
+      },
       markmap: {
         heading: 'Markmap 设置',
         subHeading: '调整Markmap绘制思维导图的细节',
@@ -129,6 +133,13 @@ export default {
         name: 'HTML 导出图片宽度',
         description: '导出 HTML 时, 未设置宽度的图片使用的默认宽度(像素)',
         placeholder: '示例: 300',
+      },
+      htmlExportTheme: {
+        name: 'HTML 导出主题',
+        description: '导出的 HTML 文件使用的主题, 颜色取自你的 Obsidian 主题',
+        light: '亮色',
+        dark: '暗色',
+        auto: '自动（跟随 Obsidian 主题）',
       },
       nodeMinHeight: {
         name: '节点最小高度',

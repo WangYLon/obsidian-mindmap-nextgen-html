@@ -64,6 +64,10 @@ export default {
         heading: 'Screenshots',
         subHeading: 'Choose how you want your screenshots to look',
       },
+      htmlExport: {
+        heading: 'HTML export',
+        subHeading: 'Settings for the exported HTML file',
+      },
       markmap: {
         heading: 'Markmap settings',
         subHeading: 'Settings for adjusting how Markmap draws the mindmaps',
@@ -136,6 +140,13 @@ export default {
         name: 'HTML export image width',
         description: 'Default width in pixels for images in the exported HTML when no width is set on the image',
         placeholder: 'Example: 300',
+      },
+      htmlExportTheme: {
+        name: 'HTML export theme',
+        description: 'Theme used by the exported HTML file, using colors from your Obsidian theme',
+        light: 'Light',
+        dark: 'Dark',
+        auto: 'Auto (follow Obsidian theme)',
       },
       nodeMinHeight: {
         name: 'Node Min Height',

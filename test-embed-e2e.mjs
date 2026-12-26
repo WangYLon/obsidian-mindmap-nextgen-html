@@ -242,7 +242,7 @@ async function preprocessMarkdown(markdown, sourcePath, embeds = [], visited = n
     if (isImageLink(link)) {
       const dataUrl = await obsidianResolver.resolveImage(link, sourcePath)
       if (!dataUrl) return match[0]
-      return `<img src="${dataUrl}" width="${imageWidthNumber(param)}">`
+      return `<span><img src="${dataUrl}" width="${imageWidthNumber(param)}"></span>`
     }
 
     const [filePath, subpath] = splitSubpath(link)
@@ -320,3 +320,22 @@ walk(root)
 console.log(`mmng-embed nodes surviving markmap transform: ${foundInTree}`)
 assert.ok(foundInTree >= 3, `expected >=3 mmng-embed nodes in markmap tree, got ${foundInTree}`)
 console.log('full chain (preprocess -> markmap transform) verified ✅')
+
+// A list item whose only content is an image must still own its nested
+// bullets. Wrapping <img> in <span> keeps markdown-it from parsing it as an
+// HTML block (which used to swallow the following list items into one node).
+const imageListInput = [
+  '- 父节点',
+  '\t-  ![[img.png|300]]',
+  '\t\t- 小明',
+  '\t\t- 此时',
+  '\t\t- 因为',
+].join('\n')
+const imageListOut = await preprocessMarkdown(imageListInput, 'current.md')
+const { root: imageListRoot } = transformer.transform(imageListOut)
+const imageParent = imageListRoot.children?.[0]
+assert.ok(imageListRoot.children?.length === 1, 'parent node should own the image item')
+assert.ok(imageParent?.content.includes('<span><img'), 'image should be wrapped in an inline span')
+assert.strictEqual(imageParent?.children?.length, 3,
+  'nested bullets under an image item should stay as three separate branches')
+console.log('image list item keeps its nested branches ✅')

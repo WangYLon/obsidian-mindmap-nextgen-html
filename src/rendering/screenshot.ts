@@ -1,6 +1,7 @@
 import { TFile } from 'obsidian'
 
 import { globalSettings } from 'src/settings/filesystem'
+import type { HtmlExportTheme } from 'src/settings/filesystem'
 
 
 export interface ExportHtmlData {
@@ -28,9 +29,13 @@ const KATEX_CDN = `https://cdn.jsdelivr.net/npm/katex@${KATEX_VERSION}`
 export async function downloadHtml({ markdown, sourcePath, filename, title, titleAsRootNode }: ExportHtmlData) {
   const embeds: ExportEmbed[] = []
   const processed = await preprocessMarkdown(markdown, sourcePath, embeds)
-  const calloutCss = extractCalloutCss()
+  const theme = resolveExportTheme(globalSettings.htmlExportTheme)
+  const { calloutCss, themeCss } = withBodyTheme(theme, () => ({
+    calloutCss: extractCalloutCss(),
+    themeCss: extractThemeCss(),
+  }))
   const textFont = extractTextFont()
-  const html = renderHtml({ markdown: processed, embeds, calloutCss, textFont, title, titleAsRootNode })
+  const html = renderHtml({ markdown: processed, embeds, calloutCss, themeCss, textFont, title, titleAsRootNode })
   downloadBlob(new Blob([html], { type: 'text/html' }), `${filename}.html`)
 }
 
@@ -47,6 +52,84 @@ function extractTextFont(): string {
     return body.getPropertyValue('--font-text-override').trim()
       || body.getPropertyValue('--font-text').trim()
       || body.fontFamily
+  } catch {
+    return ''
+  }
+}
+
+type ResolvedTheme = 'light' | 'dark'
+
+// 'auto' follows whichever theme Obsidian is currently using.
+function resolveExportTheme(theme: HtmlExportTheme | undefined): ResolvedTheme {
+  if (theme === 'dark' || theme === 'light') return theme
+  return document.body.classList.contains('theme-dark') ? 'dark' : 'light'
+}
+
+// Run fn with the body temporarily carrying the requested Obsidian theme
+// class, so CSS variables and callout styles are read from that theme even
+// when it differs from the currently active one. The switch is synchronous
+// (no repaint) and always restored afterwards.
+function withBodyTheme<T>(theme: ResolvedTheme, fn: () => T): T {
+  const body = document.body
+  const hadLight = body.classList.contains('theme-light')
+  const hadDark = body.classList.contains('theme-dark')
+  if (theme === 'dark') {
+    body.classList.remove('theme-light')
+    body.classList.add('theme-dark')
+  } else {
+    body.classList.remove('theme-dark')
+    body.classList.add('theme-light')
+  }
+  try {
+    return fn()
+  } finally {
+    body.classList.toggle('theme-light', hadLight)
+    body.classList.toggle('theme-dark', hadDark)
+  }
+}
+
+// Read the target Obsidian theme's colors so the exported page follows the
+// user's theme (background, text, links, code, borders). Must be called
+// inside withBodyTheme() for the requested light/dark palette.
+function extractThemeCss(): string {
+  try {
+    const style = getComputedStyle(document.body)
+    const value = (name: string, fallback: string) =>
+      style.getPropertyValue(name).trim() || fallback
+    const background = value('--background-primary', '#ffffff')
+    const secondary = value('--background-secondary', '#f6f6f6')
+    const text = value('--text-normal', '#222222')
+    const muted = value('--text-muted', '#888888')
+    const accent = value('--text-accent', '#007acc')
+    const link = value('--link-color', accent)
+    const linkHover = value('--link-color-hover', link)
+    const codeBg = value('--code-background', secondary)
+    const codeText = value('--code-normal', text)
+    const border = value('--background-modifier-border', '#d0d0d0')
+    const highlight = value('--text-highlight-bg', 'rgba(255, 208, 0, 0.3)')
+    return `
+:root {
+  --mmng-bg: ${background};
+  --mmng-text: ${text};
+  --mmng-muted: ${muted};
+  --mmng-accent: ${accent};
+  --mmng-border: ${border};
+  --mmng-code-bg: ${codeBg};
+  --mmng-code-text: ${codeText};
+  --mmng-highlight: ${highlight};
+}
+html, body { background-color: var(--mmng-bg); color: var(--mmng-text); }
+#mindmap {
+  --markmap-text-color: var(--mmng-text);
+  --markmap-a-color: ${link};
+  --markmap-a-hover-color: ${linkHover};
+  --markmap-code-bg: var(--mmng-code-bg);
+  --markmap-code-color: var(--mmng-code-text);
+  --markmap-circle-open-bg: ${secondary};
+  --markmap-highlight-bg: var(--mmng-highlight);
+  --markmap-table-border: 1px solid var(--mmng-border);
+}
+`
   } catch {
     return ''
   }
@@ -152,7 +235,11 @@ async function preprocessMarkdown(
     if (isImageLink(link)) {
       const dataUrl = await obsidianResolver.resolveImage(link, sourcePath)
       if (!dataUrl) return match[0]
-      return `<img src="${dataUrl}" width="${imageWidthNumber(param)}">`
+      // Wrap the img in an inline element: an <img> tag at the start of a
+      // line is parsed as an HTML block, which swallows the following
+      // nested list items into the same node. A <span> keeps it inline so
+      // the list structure survives.
+      return `<span><img src="${dataUrl}" width="${imageWidthNumber(param)}"></span>`
     }
 
     const [filePath, subpath] = splitSubpath(link)
@@ -199,7 +286,7 @@ async function buildEmbed(
   const processed = await preprocessMarkdown(block, file.path, embeds, visited)
   // Wrap multi-line non-callout blocks (e.g. nested lists) in an ad-note fence
   // so they render as a single callout block, which markmap measures reliably.
-  const finalMd = /^```ad-/m.test(processed) || !processed.includes('\n')
+  const finalMd = /^[ \t]*```ad-/m.test(processed) || !processed.includes('\n')
     ? processed
     : `\`\`\`ad-note\n${processed}\n\`\`\``
   const basename = file.path.split('/').pop()?.replace(/\.md$/, '') || filePath
@@ -370,7 +457,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer) {
   return btoa(binary)
 }
 
-function renderHtml({ markdown, embeds, calloutCss, textFont, title, titleAsRootNode }: Pick<ExportHtmlData, 'markdown' | 'title' | 'titleAsRootNode'> & { embeds: ExportEmbed[]; calloutCss: string; textFont: string }) {
+function renderHtml({ markdown, embeds, calloutCss, themeCss, textFont, title, titleAsRootNode }: Pick<ExportHtmlData, 'markdown' | 'title' | 'titleAsRootNode'> & { embeds: ExportEmbed[]; calloutCss: string; themeCss: string; textFont: string }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -378,18 +465,21 @@ function renderHtml({ markdown, embeds, calloutCss, textFont, title, titleAsRoot
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${escapeHtml(title)}</title>
 <style>
-  html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
-  #mindmap { display: block; width: 100vw; height: 100vh; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; -webkit-user-select: none; user-select: none; }
+  #mindmap { display: block; width: 100vw; height: 100vh; -webkit-user-select: none; user-select: none; }
+  #mindmap * { -webkit-user-select: none; user-select: none; }
+  #mindmap img { -webkit-user-drag: none; }
+  ${themeCss}
   ${textFont ? `body, .markmap-foreign, .mmng-embed-inline { font-family: ${textFont}; }` : ''}
   .mmng-embed-inline { display: inline-block; text-align: left; }
   .mmng-embed-inline p { margin: 0 0 .4em; }
   .mmng-embed-inline > *:last-child { margin-bottom: 0; }
   .mmng-embed-inline img { max-width: 100%; height: auto; }
-  .mmng-embed-inline pre { background: #f5f5f5; padding: 8px; border-radius: 4px; overflow: auto; }
-  .mmng-embed-inline code { background: #f5f5f5; padding: 1px 4px; border-radius: 3px; }
+  .mmng-embed-inline pre { background: var(--mmng-code-bg); color: var(--mmng-code-text); padding: 8px; border-radius: 4px; overflow: auto; }
+  .mmng-embed-inline code { background: var(--mmng-code-bg); color: var(--mmng-code-text); padding: 1px 4px; border-radius: 3px; }
   .mmng-embed-inline table { border-collapse: collapse; }
-  .mmng-embed-inline th, .mmng-embed-inline td { border: 1px solid #ccc; padding: 4px 8px; }
-  .mmng-callout { border-left: 3px solid #448aff; border-radius: 4px; padding: 6px 10px; margin: 4px 0; background: rgba(127, 127, 127, .08); }
+  .mmng-embed-inline th, .mmng-embed-inline td { border: 1px solid var(--mmng-border); padding: 4px 8px; }
+  .mmng-callout { border-left: 3px solid var(--mmng-accent); border-radius: 4px; padding: 6px 10px; margin: 4px 0; background: var(--mmng-code-bg); color: var(--mmng-text); }
   .mmng-callout-title { font-weight: 600; margin-bottom: 4px; }
   .mmng-callout-content > :first-child { margin-top: 0; }
   .mmng-callout-content > :last-child { margin-bottom: 0; }
@@ -432,24 +522,130 @@ function renderHtml({ markdown, embeds, calloutCss, textFont, title, titleAsRoot
   // the real size of the embed (otherwise the foreignObject is sized as if
   // the embed were empty and the content gets clipped).
   const fence = String.fromCharCode(96);
-  function renderEmbedMd(md) {
-    // Convert fenced "ad-<type>" blocks (Obsidian Admonition syntax) into
-    // callout-style HTML, then render the rest with markdown-it.
-    // NOTE: no backslash escapes here - esbuild re-escapes them when the
-    // template is compiled, which corrupts the generated JS.
-    const fence3 = fence + fence + fence;
-    const LF = String.fromCharCode(10);
-    const re = new RegExp(fence3 + 'ad-([a-z]+)' + LF + '([^]*?)' + fence3, 'g');
-    md = md.replace(re, function (m, type, content) {
-      const lines = content.split(LF);
-      let title = type;
-      if (lines[0] && lines[0].indexOf('title:') === 0) {
-        title = lines.shift().slice(6).trim();
+  const LF = String.fromCharCode(10);
+  const TAB = String.fromCharCode(9);
+
+  function leadingWhitespace(line) {
+    let k = 0;
+    while (k < line.length) {
+      const ch = line.charAt(k);
+      if (ch === ' ' || ch === TAB) k++;
+      else break;
+    }
+    return k;
+  }
+  // Parse an admonition opening fence: optional indentation, 3+ backticks,
+  // "ad-<type>" and optional trailing spaces / inline title info.
+  function parseAdOpen(line) {
+    const ind = leadingWhitespace(line);
+    const t = line.slice(ind).trim();
+    let k = 0;
+    while (k < t.length && t.charAt(k) === fence) k++;
+    if (k < 3 || t.slice(k, k + 3) !== 'ad-') return null;
+    const rest = t.slice(k + 3).trim();
+    if (!rest) return null;
+    let end = 0;
+    while (end < rest.length) {
+      const ch = rest.charAt(end);
+      if (ch === ' ' || ch === TAB) break;
+      end++;
+    }
+    const type = rest.slice(0, end).toLowerCase();
+    if (!type) return null;
+    return { fenceLen: k, indent: ind, type: type, inlineInfo: rest.slice(end).trim() };
+  }
+  function isCloseFence(line, min) {
+    const t = line.trim();
+    let k = 0;
+    while (k < t.length && t.charAt(k) === fence) k++;
+    if (k < min) return false;
+    for (let m = k; m < t.length; m++) {
+      if (t.charAt(m) !== ' ') return false;
+    }
+    return true;
+  }
+  // Metadata lines of an Obsidian Admonition block (title:, collapse:, ...).
+  function parseMetaLine(line) {
+    const t = line.trim();
+    const lower = t.toLowerCase();
+    const keys = ['title', 'collapse', 'icon', 'color'];
+    for (let i = 0; i < keys.length; i++) {
+      if (lower.indexOf(keys[i]) !== 0) continue;
+      let p = keys[i].length;
+      while (p < t.length && (t.charAt(p) === ' ' || t.charAt(p) === TAB)) p++;
+      if (t.charAt(p) === ':') {
+        return { key: keys[i], value: t.slice(p + 1).trim() };
       }
-      const inner = transformer.md.render(lines.join(LF));
-      return '<div class="mmng-callout mmng-callout-' + type + '"><div class="mmng-callout-title">' + title + '</div><div class="mmng-callout-content">' + inner + '</div></div>';
-    });
-    return transformer.md.render(md);
+    }
+    return null;
+  }
+  function escapeTitle(s) {
+    return s.split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;');
+  }
+  function dedentLine(line, n) {
+    let k = 0;
+    while (k < n && k < line.length) {
+      const ch = line.charAt(k);
+      if (ch === ' ' || ch === TAB) k++;
+      else break;
+    }
+    return line.slice(k);
+  }
+
+  // Convert fenced "ad-<type>" blocks (Obsidian Admonition syntax) into
+  // callout-style HTML. The old regex required a newline right after the
+  // type and exactly three backticks, so a fence line with a trailing
+  // space fell through and was shown as raw code instead of a table.
+  // NOTE: no backslash escapes here - esbuild re-escapes them when the
+  // template is compiled, which corrupts the generated JS.
+  function convertAdmonitions(md) {
+    const lines = md.split(LF);
+    const out = [];
+    let i = 0;
+    while (i < lines.length) {
+      const open = parseAdOpen(lines[i]);
+      if (!open) {
+        out.push(lines[i]);
+        i++;
+        continue;
+      }
+      let j = i + 1;
+      while (j < lines.length && !isCloseFence(lines[j], open.fenceLen)) j++;
+      if (j >= lines.length) {
+        out.push(lines[i]);
+        i++;
+        continue;
+      }
+      const raw = [];
+      for (let p = i + 1; p < j; p++) raw.push(dedentLine(lines[p], open.indent));
+      let title = '';
+      if (open.inlineInfo) {
+        const inlineMeta = parseMetaLine(open.inlineInfo);
+        if (inlineMeta && inlineMeta.key === 'title') title = inlineMeta.value;
+      }
+      let k = 0;
+      while (k < raw.length) {
+        if (raw[k].trim() === '') {
+          k++;
+          continue;
+        }
+        const meta = parseMetaLine(raw[k]);
+        if (!meta) break;
+        if (meta.key === 'title') title = meta.value;
+        k++;
+      }
+      if (!title) title = open.type;
+      const inner = transformer.md.render(raw.slice(k).join(LF));
+      out.push('<div class="mmng-callout mmng-callout-' + open.type + '"><div class="mmng-callout-title">'
+        + escapeTitle(title) + '</div><div class="mmng-callout-content">' + inner + '</div></div>');
+      i = j + 1;
+    }
+    return out.join(LF);
+  }
+  function renderEmbedMd(md) {
+    // Convert admonition fences to callout HTML, then render the rest with
+    // markdown-it so tables/formulas inside the callout are rendered too.
+    return transformer.md.render(convertAdmonitions(md));
   }
   class MmngEmbed extends HTMLElement {
     connectedCallback() {

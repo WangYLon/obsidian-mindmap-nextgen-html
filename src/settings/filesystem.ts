@@ -5,6 +5,7 @@ import { plugin } from 'src/core/main'
 
 
 export type Coloring = 'depth' | 'branch' | 'single'
+export type HtmlExportTheme = 'light' | 'dark' | 'auto'
 export enum ScreenshotBgStyle {
   Transparent = 'transparent',
   Color = 'color',
@@ -40,6 +41,7 @@ export const defaultSettings: v2['settings'] = {
   screenshotTextColor: '#fdf6e3',
   screenshotTextColorEnabled: false,
   htmlImageWidth: 300,
+  htmlExportTheme: 'light',
   titleAsRootNode: true,
 }
 
@@ -69,6 +71,7 @@ type SettingsV2 = {
   screenshotTextColor: string
   screenshotTextColorEnabled: boolean
   htmlImageWidth: number
+  htmlExportTheme: HtmlExportTheme
 
   coloring: Coloring
   titleAsRootNode: boolean
@@ -96,6 +99,8 @@ type OmitFromFileSettings =
 | 'screenshotTextColorEnabled'
 | 'screenshotBgStyle'
 | 'screenshotBgColor'
+| 'htmlImageWidth'
+| 'htmlExportTheme'
 
 export type GlobalSettings = v2['settings']
 export type FileSettings = Omit<GlobalSettings, OmitFromFileSettings> & { color?: string[] }

@@ -60,6 +60,18 @@
 理由:用户指定。
 被否决的选项:重复使用 v2.0.0。
 
+**决策 11:HTML 导出主题 `htmlExportTheme` 支持 `light`/`dark`/`auto`,默认 `light`;颜色取 Obsidian 主题色。**
+理由:用户要求(2026-12-26);`auto` 跟随导出时 Obsidian 当前主题;配色通过临时切换 body 的 `theme-light`/`theme-dark` 类后读取 `--background-primary`、`--text-normal` 等主题变量,并同时提取对应主题的 callout 样式。
+被否决的选项:硬编码两套颜色(不与 Obsidian 主题联动);仅提取当前主题(无法强制导出另一种主题)。
+
+**决策 12:导出图片用 `<span><img …></span>` 包裹,并禁用导出页文字选中。**
+理由:图片独占行首时,`<img>` 会被 markdown-it 当成 HTML block,把紧随其后的嵌套列表行吞进同一节点(表现为多个子分支挤在一行);包一层内联 `<span>` 后列表结构正常。禁用 `user-select` 是为了让拖动画布直接平移而不是选中文字。
+被否决的选项:仅改缩进/只把 tab 换成空格(治标不治本,且破坏代码块缩进)。
+
+**决策 13:嵌入块中的 `ad-<type>` admonition 围栏改为逐行解析,不再用固定正则。**
+理由:旧正则要求 `ad-xxx` 后紧跟换行且只有 3 个反引号;围栏行尾带空格(如 `ad-note` 后多一个空格)时匹配失败,整个块退化为代码块文本(表格也不渲染)。新解析器允许围栏行前后空白、缩进、3+ 个反引号,并解析 `title:`/`collapse:`/`icon:`/`color:` 元数据行。
+被否决的选项:只给旧正则补 `\s*`(仍无法处理缩进围栏和 4+ 反引号)。
+
 ---
 
 ## 3. 当前状态
@@ -79,8 +91,12 @@
 - ✅ v2.1.0 Release 已由 Actions 成功创建(assets:zip / main.js / manifest.json / styles.css)
 - ✅ 验证脚本:`test-embed-e2e.mjs`(mock Obsidian 的预处理+块提取+markmap 转换全链)、`test-preprocess.mjs`(纯函数);`test-export.mjs` 是旧 PNG/SVG 方案(纯 SVG/iframe)的验证脚本,已过时但仍存在
 - ✅ README 已更新导出章节(尚未包含 Open mindmap 命令说明)
+- ✅ HTML 导出亮暗主题(未发布):`htmlExportTheme: 'light' | 'dark' | 'auto'`,默认 `light`;导出时按目标主题读取 Obsidian 主题变量(`--background-primary`、`--text-normal`、`--code-background` 等)生成 `--mmng-*` / `--markmap-*` 配色,并提取该主题下的 callout 样式;嵌入块的 pre/code/table/callout 回退样式改用主题变量
+- ✅ 设置项:新增"HTML 导出"小节(`SectionHtmlExportHeading`),`htmlImageWidth` 从"截图"小节移入,并新增 HTML 导出主题下拉;三语言文案已补
+- ✅ 修复:导出页禁用文字选中(拖动画布直接平移);图片改为 `<span><img></span>` 包裹,修复图片项下的嵌套列表被合并成一个节点的问题;`test-embed-e2e.mjs` 增加对应回归断言
+- ✅ 修复:嵌入块内 `ad-<type>` admonition 围栏改为逐行解析(允许围栏行尾空格、缩进、更长围栏),带 `title:` 与表格的 ad-note 现在能正常渲染为 callout + 表格;`buildEmbed` 的围栏探测也允许行首空白
 
-**工作区**:当前只有 `EXPORT-WORK-NOTES.md` 被修改(未提交);`GITHUB-ACTIONS-NOTES.md` 已移出工作区;无其他未跟踪文件(以 `git status` 为准)。
+**工作区**:亮暗主题 + 上述修复未提交(`src/rendering/screenshot.ts`、`src/settings/*`、`src/translation/*`、`test-embed-e2e.mjs`、`EXPORT-WORK-NOTES.md`);`GITHUB-ACTIONS-NOTES.md` 已移出工作区;无其他未跟踪文件(以 `git status` 为准)。
 
 ---
 
@@ -88,9 +104,9 @@
 
 | # | 项目 | 状态 | 依赖 |
 |---|---|---|---|
-| 1 | HTML 导出暗色主题(dark/light 设置 + 画布/文字配色 + 嵌入块白字白底问题) | 待做 | 确认暗色来源与 callout 样式提取策略(见 6.1) |
+| 1 | HTML 导出暗色主题(dark/light 设置 + 画布/文字配色 + 嵌入块白字白底问题) | 已完成(待手动验证) | 已确认:auto/light/dark,默认 light,用 Obsidian 主题色 |
 | 2 | HTML 导出本地化/离线资源(localize 设置) | 待做 | 选定内联方案(导出时 fetch vs 打包进插件)、字体处理、体积评估(见 6.2) |
-| 3 | 设置项重组:新建"HTML 导出"小节,移出 `htmlImageWidth` 并加入 dark/light、localize | 待做 | 1、2 的字段设计确定;三语言翻译 |
+| 3 | 设置项重组:新建"HTML 导出"小节,移出 `htmlImageWidth` 并加入 dark/light、localize | 部分完成(已建小节 + 主题项) | localize 字段待第 2 项 |
 | 4 | 截图设置(screenshotBgColor/screenshotTextColor 等)在 PNG 移除后已无实际用途 | 待确认 | 用户决定清理/隐藏/保留 |
 | 5 | README 完善(补 Open mindmap 命令、导出截图、安装/发布说明) | 待做 | — |
 | 6 | LICENSE 文件(仓库无 LICENSE) | 待确认 | 用户确认原项目许可;社区发布需要 |
@@ -112,6 +128,8 @@
 ## 6. 新功能初步设想(仅设想,未动代码)
 
 ### 6.1 HTML 导出暗色主题(dark / light)
+
+> **状态:已完成(未发布)**。最终实现:`htmlExportTheme: 'light' | 'dark' | 'auto'`,默认 `light`;`auto` 跟随导出时 Obsidian 主题;配色取 Obsidian 主题变量;在目标主题下提取 callout 样式。以下为原始设想,保留作背景。
 
 **要解决的问题**:Obsidian 暗色主题下,嵌入块 `![[xxx]]` 的 callout 文字是白色,而导出 HTML 画布背景是白色 → 白字白底,不好看。用户希望可选 dark 或 light。
 
@@ -182,6 +200,8 @@
 12. **Release workflow**:`softprops/action-gh-release@v2` + `permissions: contents: write`(否则 403);tag 触发用的是 **tag 指向 commit 里的 workflow 文件** → 改 workflow 后需把 tag 移动到新 commit;workflow 被禁用时 push tag 不触发。
 13. **Open mindmap 标签匹配**:同时查 `metadataCache.getFileCache().tags`(inline)与 `frontmatter.tags`,去掉 `#` 后与 `mindmap` 比较(大小写不敏感)。
 14. **导出 HTML 当前需联网**(CDN);这是第 6.2 节要解决的点。
+15. **图片必须包在 `<span>` 里**:`<img>` 独占行首会被当成 HTML block,吞掉后面的嵌套列表项(子分支挤成一行);导出预处理已改为 `<span><img …></span>`。导出模板还设置了 `user-select: none`(含 `#mindmap *`),否则拖动会选中文字而不是平移画布。
+16. **admonition 围栏解析不要回到固定正则**:围栏行尾空格、缩进、4+ 反引号都会让正则失配,导致整块变代码文本;当前 `convertAdmonitions` 逐行解析。模板 JS 里仍禁止出现裸反引号/反斜杠转义(注释里也不行)。
 
 ---
 
