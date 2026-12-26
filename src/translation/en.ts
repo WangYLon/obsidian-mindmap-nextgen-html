@@ -38,6 +38,9 @@ export default {
   },
   fileSettingsButton: 'Edit mindmap settings',
   blockSettingsButton: 'Edit block settings',
+  notices: {
+    htmlExportLocalizeFailed: 'Failed to download offline assets; the exported HTML will use the CDN instead.',
+  },
   settings: {
     explanations: {
       file: [
@@ -147,6 +150,10 @@ export default {
         light: 'Light',
         dark: 'Dark',
         auto: 'Auto (follow Obsidian theme)',
+      },
+      htmlExportLocalize: {
+        name: 'Localize resources (offline)',
+        description: 'Download d3, markmap, KaTeX and highlight.js at export time and embed them into the HTML, so the exported file works without internet. Exporting requires a network connection.',
       },
       nodeMinHeight: {
         name: 'Node Min Height',

@@ -250,6 +250,13 @@ const HtmlExportThemeSetting = SettingComponent({
     ['auto', strings.settings.settings.htmlExportTheme.auto])
 })
 
+const HtmlExportLocalize = SettingComponent({
+  name: strings.settings.settings.htmlExportLocalize.name,
+  description: strings.settings.settings.htmlExportLocalize.description,
+  key: 'htmlExportLocalize',
+  control: 'toggle'
+})
+
 const ScreenshotBackgroundStyle = (settings: Pick<GlobalSettings, 'screenshotBgStyle' | 'screenshotBgColor'>) =>
   HtmlComponent(new Setting(createFragment())
     .setName(strings.settings.settings.screenshotBgStyle.name)
@@ -360,6 +367,7 @@ const GlobalPage = () => fragment([
     SectionHtmlExportHeading(),
     HtmlImageWidth.global(),
     HtmlExportThemeSetting.global(),
+    HtmlExportLocalize.global(),
   ]),
   fragment([
     SectionMarkmapHeading(),

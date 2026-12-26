@@ -42,6 +42,7 @@ export const defaultSettings: v2['settings'] = {
   screenshotTextColorEnabled: false,
   htmlImageWidth: 300,
   htmlExportTheme: 'light',
+  htmlExportLocalize: false,
   titleAsRootNode: true,
 }
 
@@ -72,6 +73,7 @@ type SettingsV2 = {
   screenshotTextColorEnabled: boolean
   htmlImageWidth: number
   htmlExportTheme: HtmlExportTheme
+  htmlExportLocalize: boolean
 
   coloring: Coloring
   titleAsRootNode: boolean
@@ -101,6 +103,7 @@ type OmitFromFileSettings =
 | 'screenshotBgColor'
 | 'htmlImageWidth'
 | 'htmlExportTheme'
+| 'htmlExportLocalize'
 
 export type GlobalSettings = v2['settings']
 export type FileSettings = Omit<GlobalSettings, OmitFromFileSettings> & { color?: string[] }

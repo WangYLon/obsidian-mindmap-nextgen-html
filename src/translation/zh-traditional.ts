@@ -31,6 +31,9 @@ export default {
   },
   fileSettingsButton: '文件級別設置',
   blockSettingsButton: '代碼框級別設置',
+  notices: {
+    htmlExportLocalizeFailed: '離線資源下載失敗，匯出的 HTML 將改用 CDN 連結。',
+  },
   settings: {
     explanations: {
       file: [
@@ -140,6 +143,10 @@ export default {
         light: '亮色',
         dark: '暗色',
         auto: '自動（跟隨 Obsidian 主題）',
+      },
+      htmlExportLocalize: {
+        name: '本地化資源（離線可用）',
+        description: '匯出時下載 d3、markmap、KaTeX 與 highlight.js 並內嵌到 HTML 中，產生的頁面斷網也能開啟；匯出時需要連網。',
       },
       nodeMinHeight: {
         name: '節點最小高度',

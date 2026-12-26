@@ -1,7 +1,8 @@
-import { TFile } from 'obsidian'
+import { Notice, TFile } from 'obsidian'
 
 import { globalSettings } from 'src/settings/filesystem'
 import type { HtmlExportTheme } from 'src/settings/filesystem'
+import { strings } from 'src/translation'
 
 
 export interface ExportHtmlData {
@@ -24,6 +25,83 @@ const MARKMAP_LIB_CDN = 'https://cdn.jsdelivr.net/npm/markmap-lib@0.18.12/dist/b
 // transform, which happens before its async assets are loaded).
 const KATEX_VERSION = '0.16.18'
 const KATEX_CDN = `https://cdn.jsdelivr.net/npm/katex@${KATEX_VERSION}`
+// Loaded dynamically by markmap-lib when code blocks are present; needed for
+// a fully offline export.
+const HIGHLIGHT_VERSION = '11.11.1'
+const HIGHLIGHT_CDN = `https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@${HIGHLIGHT_VERSION}`
+
+
+interface LocalizedAssets {
+  katexCss: string
+  katexJs: string
+  hljsCss: string
+  hljsJs: string
+  d3Js: string
+  markmapViewJs: string
+  markmapLibJs: string
+}
+
+async function fetchAssetText(url: string): Promise<string> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`[mmng-export] failed to fetch ${url}: ${response.status}`)
+  return response.text()
+}
+
+async function fetchAssetBytes(url: string): Promise<ArrayBuffer> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`[mmng-export] failed to fetch ${url}: ${response.status}`)
+  return response.arrayBuffer()
+}
+
+// Inline KaTeX's woff2 fonts as data URLs and drop the woff/ttf fallbacks so
+// the exported file stays as small as possible while still rendering math
+// offline.
+async function inlineKatexCss(css: string): Promise<string> {
+  const fontPaths = Array.from(new Set(
+    Array.from(css.matchAll(/url\((fonts\/[^)]+\.woff2)\)/g)).map(match => match[1])
+  ))
+  const dataUrls = new Map<string, string>()
+  await Promise.all(fontPaths.map(async path => {
+    const bytes = await fetchAssetBytes(`${KATEX_CDN}/dist/${path}`)
+    dataUrls.set(path, `data:font/woff2;base64,${arrayBufferToBase64(bytes)}`)
+  }))
+  return css
+    .replace(/src:([^;}]+)/g, (match, src: string) => {
+      const woff2 = src.split(',').find(part => part.includes('.woff2'))
+      return woff2 ? `src:${woff2}` : match
+    })
+    .replace(/url\((fonts\/[^)]+)\)/g, (match, path: string) => {
+      const data = dataUrls.get(path)
+      return data ? `url(${data})` : match
+    })
+}
+
+async function loadLocalizedAssets(): Promise<LocalizedAssets> {
+  const [d3Js, markmapViewJs, markmapLibJs, katexJs, katexCssRaw, hljsJs, hljsCss] = await Promise.all([
+    fetchAssetText(`${D3_CDN}/dist/d3.min.js`),
+    fetchAssetText(MARKMAP_VIEW_CDN),
+    fetchAssetText(MARKMAP_LIB_CDN),
+    fetchAssetText(`${KATEX_CDN}/dist/katex.min.js`),
+    fetchAssetText(`${KATEX_CDN}/dist/katex.min.css`),
+    fetchAssetText(`${HIGHLIGHT_CDN}/highlight.min.js`),
+    fetchAssetText(`${HIGHLIGHT_CDN}/styles/default.min.css`),
+  ])
+  return {
+    d3Js,
+    markmapViewJs,
+    markmapLibJs,
+    katexJs,
+    hljsJs,
+    hljsCss,
+    katexCss: await inlineKatexCss(katexCssRaw),
+  }
+}
+
+// Avoid an inline bundle accidentally closing its own script/style tag.
+const escapeInlineScript = (js: string) =>
+  js.replace(/<\/script/gi, '<\\/script')
+const inlineScript = (js: string) => `<script>${escapeInlineScript(js)}</script>`
+const inlineStyle = (css: string) => `<style>${css}</style>`
 
 
 export async function downloadHtml({ markdown, sourcePath, filename, title, titleAsRootNode }: ExportHtmlData) {
@@ -35,7 +113,21 @@ export async function downloadHtml({ markdown, sourcePath, filename, title, titl
     themeCss: extractThemeCss(),
   }))
   const textFont = extractTextFont()
-  const html = renderHtml({ markdown: processed, embeds, calloutCss, themeCss, textFont, title, titleAsRootNode })
+  let localize = !!globalSettings.htmlExportLocalize
+  let assets: LocalizedAssets | null = null
+  if (localize) {
+    try {
+      assets = await loadLocalizedAssets()
+    } catch (error) {
+      console.error('[mmng-export] failed to localize assets, falling back to CDN:', error)
+      new Notice(strings.notices.htmlExportLocalizeFailed)
+      localize = false
+    }
+  }
+  const html = renderHtml({
+    markdown: processed, embeds, calloutCss, themeCss, textFont,
+    title, titleAsRootNode, localize, assets,
+  })
   downloadBlob(new Blob([html], { type: 'text/html' }), `${filename}.html`)
 }
 
@@ -457,7 +549,24 @@ function arrayBufferToBase64(buffer: ArrayBuffer) {
   return btoa(binary)
 }
 
-function renderHtml({ markdown, embeds, calloutCss, themeCss, textFont, title, titleAsRootNode }: Pick<ExportHtmlData, 'markdown' | 'title' | 'titleAsRootNode'> & { embeds: ExportEmbed[]; calloutCss: string; themeCss: string; textFont: string }) {
+function renderHtml({ markdown, embeds, calloutCss, themeCss, textFont, title, titleAsRootNode, localize, assets }: Pick<ExportHtmlData, 'markdown' | 'title' | 'titleAsRootNode'> & { embeds: ExportEmbed[]; calloutCss: string; themeCss: string; textFont: string; localize: boolean; assets: LocalizedAssets | null }) {
+  const headAssetsHtml = assets
+    ? [
+        inlineStyle(assets.katexCss),
+        inlineStyle(assets.hljsCss),
+        inlineScript(assets.katexJs),
+        inlineScript(assets.hljsJs),
+        inlineScript(assets.d3Js),
+        inlineScript(assets.markmapViewJs),
+        inlineScript(assets.markmapLibJs),
+      ].join('\n')
+    : [
+        `<link rel="stylesheet" href="${KATEX_CDN}/dist/katex.min.css">`,
+        `<script src="${KATEX_CDN}/dist/katex.min.js"></script>`,
+        `<script src="${D3_CDN}"></script>`,
+        `<script src="${MARKMAP_VIEW_CDN}"></script>`,
+        `<script src="${MARKMAP_LIB_CDN}"></script>`,
+      ].join('\n')
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -493,21 +602,20 @@ function renderHtml({ markdown, embeds, calloutCss, themeCss, textFont, title, t
   // embeds travel as base64 so no escaping can corrupt the generated JS
   const mmngEmbeds = JSON.parse(decodeURIComponent(escape(atob("${btoa(unescape(encodeURIComponent(JSON.stringify(embeds))))}"))));
 </script>
-<link rel="stylesheet" href="${KATEX_CDN}/dist/katex.min.css">
-<script src="${KATEX_CDN}/dist/katex.min.js"></script>
-<script src="${D3_CDN}"></script>
-<script src="${MARKMAP_VIEW_CDN}"></script>
-<script src="${MARKMAP_LIB_CDN}"></script>
+${headAssetsHtml}
 <script>
   const markdown = ${toJsString(markdown)};
   const rootTitle = ${toJsString(title)};
   const titleAsRootNode = ${titleAsRootNode};
+  const mmngLocalize = ${localize};
   const { markmap } = window;
   const transformer = new markmap.Transformer();
   let { root, features } = transformer.transform(markdown);
-  const { styles, scripts } = transformer.getUsedAssets(features);
-  if (scripts) markmap.loadJS(scripts);
-  if (styles) markmap.loadCSS(styles);
+  if (!mmngLocalize) {
+    const { styles, scripts } = transformer.getUsedAssets(features);
+    if (scripts) markmap.loadJS(scripts);
+    if (styles) markmap.loadCSS(styles);
+  }
   if (titleAsRootNode) {
     if (root.content == '') root.content = rootTitle;
     else root = { content: rootTitle, children: [root] };

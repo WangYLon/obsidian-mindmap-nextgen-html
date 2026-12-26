@@ -14,7 +14,7 @@
 2. **`Open mindmap` 命令**:命令面板直接选择带 `#mindmap` 标签的笔记打开固定式导图(无需先打开笔记),输入时模糊搜索全部笔记,无标签时确认后强行打开。
 3. **可发布**:fork 到个人仓库并按 Obsidian 插件规范发布(已完成 v2.1.0 发布)。
 
-**当前已完成并发布 v2.1.0**。下一阶段需求见第 6 节(暗色主题、离线本地化、HTML 导出设置项重组)。
+**当前已完成并发布 v2.1.0;第 6 节的暗色主题、离线本地化、HTML 导出设置项重组已在本地完成(尚未提交/发布)。**
 
 ---
 
@@ -72,11 +72,15 @@
 理由:旧正则要求 `ad-xxx` 后紧跟换行且只有 3 个反引号;围栏行尾带空格(如 `ad-note` 后多一个空格)时匹配失败,整个块退化为代码块文本(表格也不渲染)。新解析器允许围栏行前后空白、缩进、3+ 个反引号,并解析 `title:`/`collapse:`/`icon:`/`color:` 元数据行。
 被否决的选项:只给旧正则补 `\s*`(仍无法处理缩进围栏和 4+ 反引号)。
 
+**决策 14:HTML 导出本地化采用"导出时 fetch 并内联"方案 A;KaTeX 字体内嵌(仅 woff2);默认关闭。**
+理由:用户确认(2026-12-26)。方案 A 满足"导出的 HTML 断网可看",且不增大插件体积;导出当下需联网。字体内嵌保证离线公式字形一致;默认关闭保持兼容与文件体积。实现上除五个 CDN 常量外,还内联 markmap 动态依赖的 highlight.js(脚本+CSS),本地化时跳过 `getUsedAssets` 运行时加载;fetch 失败时 `Notice` 提示并回退 CDN。
+被否决的选项:方案 B 打包进插件(main.js +约 2MB,用户未选);不内嵌字体(离线字形可能变化);默认开启(文件变大、导出依赖网络)。
+
 ---
 
 ## 3. 当前状态
 
-**代码(分支 `main`,commit `a1023ef`,tag `v2.1.0`,已 push 到 origin `WangYLon/obsidian-mindmap-nextgen-html`):**
+**代码(分支 `main`,当前 HEAD 为本地 commit `f91229e`,tag `v2.1.0`,已 push 到 origin `WangYLon/obsidian-mindmap-nextgen-html`;本地化改动尚未提交):**
 
 - ✅ HTML 导出(菜单:Export as HTML;菜单项只剩这一项导出)
   - markdown 预处理:`preprocessMarkdown`(图片 base64 + 宽度、嵌入块 → `<mmng-embed data-index>` + embeds 数组、`bulletifyBareEmbeds`、普通 wikilink → a)
@@ -95,8 +99,10 @@
 - ✅ 设置项:新增"HTML 导出"小节(`SectionHtmlExportHeading`),`htmlImageWidth` 从"截图"小节移入,并新增 HTML 导出主题下拉;三语言文案已补
 - ✅ 修复:导出页禁用文字选中(拖动画布直接平移);图片改为 `<span><img></span>` 包裹,修复图片项下的嵌套列表被合并成一个节点的问题;`test-embed-e2e.mjs` 增加对应回归断言
 - ✅ 修复:嵌入块内 `ad-<type>` admonition 围栏改为逐行解析(允许围栏行尾空格、缩进、更长围栏),带 `title:` 与表格的 ad-note 现在能正常渲染为 callout + 表格;`buildEmbed` 的围栏探测也允许行首空白
+- ✅ HTML 导出本地化(未发布):`htmlExportLocalize: boolean`,默认 `false`;开启后导出时 fetch 并内联 `d3@7`、`markmap-view@0.18.12`、`markmap-lib@0.18.12`、`katex@0.16.18`(css + js + woff2 字体内嵌)与 `highlight.js@11.11.1`(js+css);本地化时跳过运行时 `getUsedAssets`;fetch 失败 `Notice` 提示并回退 CDN
+- ✅ 设置项:HTML 导出主题 + 本地化开关均在"HTML 导出"小节;三语言文案与 notice 已补
 
-**工作区**:亮暗主题 + 上述修复未提交(`src/rendering/screenshot.ts`、`src/settings/*`、`src/translation/*`、`test-embed-e2e.mjs`、`EXPORT-WORK-NOTES.md`);`GITHUB-ACTIONS-NOTES.md` 已移出工作区;无其他未跟踪文件(以 `git status` 为准)。
+**工作区**:本地化改动未提交(`src/rendering/screenshot.ts`、`src/settings/*`、`src/translation/*`、`EXPORT-WORK-NOTES.md`);`GITHUB-ACTIONS-NOTES.md` 已移出工作区;无其他未跟踪文件(以 `git status` 为准)。
 
 ---
 
@@ -104,9 +110,9 @@
 
 | # | 项目 | 状态 | 依赖 |
 |---|---|---|---|
-| 1 | HTML 导出暗色主题(dark/light 设置 + 画布/文字配色 + 嵌入块白字白底问题) | 已完成(待手动验证) | 已确认:auto/light/dark,默认 light,用 Obsidian 主题色 |
-| 2 | HTML 导出本地化/离线资源(localize 设置) | 待做 | 选定内联方案(导出时 fetch vs 打包进插件)、字体处理、体积评估(见 6.2) |
-| 3 | 设置项重组:新建"HTML 导出"小节,移出 `htmlImageWidth` 并加入 dark/light、localize | 部分完成(已建小节 + 主题项) | localize 字段待第 2 项 |
+| 1 | HTML 导出暗色主题(dark/light 设置 + 画布/文字配色 + 嵌入块白字白底问题) | 已完成并手动验证 | 已确认:auto/light/dark,默认 light,用 Obsidian 主题色 |
+| 2 | HTML 导出本地化/离线资源(localize 设置) | 已完成(待手动验证) | 方案 A(导出时 fetch)+ 内嵌字体 + 默认关闭;见 6.2 |
+| 3 | 设置项重组:新建"HTML 导出"小节,移出 `htmlImageWidth` 并加入 dark/light、localize | 已完成 | 三语言翻译已补 |
 | 4 | 截图设置(screenshotBgColor/screenshotTextColor 等)在 PNG 移除后已无实际用途 | 待确认 | 用户决定清理/隐藏/保留 |
 | 5 | README 完善(补 Open mindmap 命令、导出截图、安装/发布说明) | 待做 | — |
 | 6 | LICENSE 文件(仓库无 LICENSE) | 待确认 | 用户确认原项目许可;社区发布需要 |
@@ -117,8 +123,8 @@
 
 ## 5. 下一步建议
 
-1. **先与用户确认两个新功能的关键选择**(第 6 节末尾的"待确认"问题):主题是否要 `auto`(跟随 Obsidian 当前主题)、本地化方案 A/B、katex 字体是否内嵌。
-2. **实现顺序**:设置项结构(新"HTML 导出"小节 + 卡片)→ 暗色主题 → 本地化资源 → 翻译 → 测试(手动导出 + 回归脚本)→ 版本 2.2.0。
+1. 主题、本地化、设置项重组均已完成;接下来手动验证离线导出(断网后打开)并补 README。
+2. **实现顺序**:手动验证本地化 → README/截图 → LICENSE 与社区发布准备 → 版本 2.2.0。
 3. 每次改导出模板后,注意"关键约束"里的转义规则,防止再次出现 `Invalid or unexpected token`。
 4. 验证时至少覆盖:嵌套列表(同级排除)、ad-note callout、图片宽度、公式、暗色下的嵌入块可读性、离线打开(断网)渲染。
 5. 发布:改 `manifest.json`/`versions.json` → `pnpm run build` → `git tag v2.2.0 && git push origin v2.2.0`(Actions 自动发 Release)。
@@ -148,6 +154,8 @@
 
 ### 6.2 HTML 导出本地化(localize,离线可看)
 
+> **状态:已完成(未发布)**。最终实现:方案 A(导出时 fetch 内联),内嵌 KaTeX woff2 字体,默认关闭;额外的 highlight.js(js+css)也已内联;本地化时跳过 `getUsedAssets`;fetch 失败会提示并回退 CDN。以下为原始设想,保留作背景。
+
 **要解决的问题**:导出 HTML 目前引用 CDN(`d3@7`、`markmap-view@0.18.12/dist/browser/index.js`、`markmap-lib@0.18.12/dist/browser/index.iife.js`、`katex@0.16.18` 的 css+js),打开需联网。用户希望可选"本地化"后,资源直接嵌入 HTML,断网也能渲染。
 
 **现有 CDN 常量**(`src/rendering/screenshot.ts` 顶部,版本与 `package.json` 同步):
@@ -170,11 +178,11 @@
 
 新增 **"HTML 导出"设置小节**(与现有"截图"小节并列),包含:
 
-| 设置项 | 字段(建议) | 说明 |
+| 设置项 | 字段 | 说明 |
 |---|---|---|
 | HTML 导出图片宽度 | `htmlImageWidth` | **从"截图"小节移出**(当前已存在,默认 300) |
-| HTML 导出主题 | `htmlExportTheme`(dark/light,auto 待确认) | 新增 |
-| 本地化资源 | `htmlExportLocalize`(boolean,名称/文案待确认) | 新增 |
+| HTML 导出主题 | `htmlExportTheme` | `light`/`dark`/`auto`,默认 `light` |
+| 本地化资源 | `htmlExportLocalize` | boolean,默认 `false` |
 
 - 涉及:SectionHtmlExportHeading(新翻译)、HtmlImageWidth 迁移、新字段默认值(`settings/filesystem.ts`)、三语言文案。
 - 现有"截图"小节其余设置(screenshotBgColor / screenshotTextColor 等)在 PNG 移除后**可能已无用**,是否清理由用户决定(待确认,见未完成项 4)。
@@ -269,9 +277,10 @@ git tag v2.2.0 && git push origin v2.2.0   # 触发 Actions 发布
 | `4e12d89` Add 'Open mindmap' command | 新命令:标签选择/模糊搜索/无标签确认/普通标签页/翻译/空态 |
 | `e07b3d2` Release 2.1.0: modernize release workflow | manifest/versions 2.1.0;release.yml → softprops/action-gh-release@v2 |
 | `a1023ef` ci: add contents:write permission (tag v2.1.0) | workflow 增加 `permissions: contents: write`,修复 403 |
+| `f91229e` Add HTML export theme options and fix export rendering | 亮暗主题、设置项重组、禁用文字选中、图片 span 修复、ad-note 围栏解析、回归断言 |
 
 ---
 
 ## 10. 给下一轮模型的启动提示
 
-先向用户确认:①暗色主题是否加 auto、默认值与配色来源;②本地化选"导出时 fetch 内联"(简单、导出时需联网)还是"打包进插件"(离线导出、体积大),katex 字体是否内嵌。之后按"设置项 → 暗色 → 本地化 → 翻译 → 测试"实现,遵守第 7 节转义/块提取约束,升 2.2.0 发布。工作区仅 EXPORT-WORK-NOTES.md 有未提交修改。
+主题/本地化/设置项重组均已实现。下一步:手动验证开启本地化后的导出(断网打开检查公式/表格/代码高亮)、补 README 与发布准备,然后升 2.2.0。发布前务必遵守第 7 节转义/块提取约束,并复核 CDN 常量与 `package.json`/markmap 内置版本(d3@7、markmap 0.18.12、katex 0.16.18、highlight.js 11.11.1)。工作区当前仅本地化相关改动待提交。
