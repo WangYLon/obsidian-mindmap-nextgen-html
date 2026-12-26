@@ -14,7 +14,7 @@
 2. **`Open mindmap` 命令**:命令面板直接选择带 `#mindmap` 标签的笔记打开固定式导图(无需先打开笔记),输入时模糊搜索全部笔记,无标签时确认后强行打开。
 3. **可发布**:fork 到个人仓库并按 Obsidian 插件规范发布(已完成 v2.1.0 发布)。
 
-**当前已完成并发布 v2.1.0;第 6 节的暗色主题、离线本地化、HTML 导出设置项重组已在本地完成(尚未提交/发布)。**
+**当前已发布 v2.1.0;第 6 节的暗色主题、离线本地化、HTML 导出设置项重组已在本地完成并提交(commit `f91229e`、`0d8102a`),尚未发版。**
 
 ---
 
@@ -80,7 +80,7 @@
 
 ## 3. 当前状态
 
-**代码(分支 `main`,当前 HEAD 为本地 commit `f91229e`,tag `v2.1.0`,已 push 到 origin `WangYLon/obsidian-mindmap-nextgen-html`;本地化改动尚未提交):**
+**代码(分支 `main`,当前 HEAD 为本地 commit `0d8102a`,tag `v2.1.0`;`f91229e`、`0d8102a` 尚未 push 到 origin `WangYLon/obsidian-mindmap-nextgen-html`):**
 
 - ✅ HTML 导出(菜单:Export as HTML;菜单项只剩这一项导出)
   - markdown 预处理:`preprocessMarkdown`(图片 base64 + 宽度、嵌入块 → `<mmng-embed data-index>` + embeds 数组、`bulletifyBareEmbeds`、普通 wikilink → a)
@@ -102,7 +102,7 @@
 - ✅ HTML 导出本地化(未发布):`htmlExportLocalize: boolean`,默认 `false`;开启后导出时 fetch 并内联 `d3@7`、`markmap-view@0.18.12`、`markmap-lib@0.18.12`、`katex@0.16.18`(css + js + woff2 字体内嵌)与 `highlight.js@11.11.1`(js+css);本地化时跳过运行时 `getUsedAssets`;fetch 失败 `Notice` 提示并回退 CDN
 - ✅ 设置项:HTML 导出主题 + 本地化开关均在"HTML 导出"小节;三语言文案与 notice 已补
 
-**工作区**:本地化改动未提交(`src/rendering/screenshot.ts`、`src/settings/*`、`src/translation/*`、`EXPORT-WORK-NOTES.md`);`GITHUB-ACTIONS-NOTES.md` 已移出工作区;无其他未跟踪文件(以 `git status` 为准)。
+**工作区**:干净(`f91229e` 主题与修复、`0d8102a` 离线本地化均已提交,尚未 push);`GITHUB-ACTIONS-NOTES.md` 已移出工作区;无其他未跟踪文件(以 `git status` 为准)。
 
 ---
 
@@ -111,7 +111,7 @@
 | # | 项目 | 状态 | 依赖 |
 |---|---|---|---|
 | 1 | HTML 导出暗色主题(dark/light 设置 + 画布/文字配色 + 嵌入块白字白底问题) | 已完成并手动验证 | 已确认:auto/light/dark,默认 light,用 Obsidian 主题色 |
-| 2 | HTML 导出本地化/离线资源(localize 设置) | 已完成(待手动验证) | 方案 A(导出时 fetch)+ 内嵌字体 + 默认关闭;见 6.2 |
+| 2 | HTML 导出本地化/离线资源(localize 设置) | 已完成并手动验证(20 个 woff2 全部内嵌,断网可打开) | 方案 A(导出时 fetch)+ 内嵌字体 + 默认关闭;见 6.2 |
 | 3 | 设置项重组:新建"HTML 导出"小节,移出 `htmlImageWidth` 并加入 dark/light、localize | 已完成 | 三语言翻译已补 |
 | 4 | 截图设置(screenshotBgColor/screenshotTextColor 等)在 PNG 移除后已无实际用途 | 待确认 | 用户决定清理/隐藏/保留 |
 | 5 | README 完善(补 Open mindmap 命令、导出截图、安装/发布说明) | 待做 | — |
@@ -123,8 +123,8 @@
 
 ## 5. 下一步建议
 
-1. 主题、本地化、设置项重组均已完成;接下来手动验证离线导出(断网后打开)并补 README。
-2. **实现顺序**:手动验证本地化 → README/截图 → LICENSE 与社区发布准备 → 版本 2.2.0。
+1. 主题、本地化、设置项重组均已完成并验证;接下来补 README 与发布准备。
+2. **实现顺序**:README/截图 → LICENSE 与社区发布准备 → 版本 2.2.0。
 3. 每次改导出模板后,注意"关键约束"里的转义规则,防止再次出现 `Invalid or unexpected token`。
 4. 验证时至少覆盖:嵌套列表(同级排除)、ad-note callout、图片宽度、公式、暗色下的嵌入块可读性、离线打开(断网)渲染。
 5. 发布:改 `manifest.json`/`versions.json` → `pnpm run build` → `git tag v2.2.0 && git push origin v2.2.0`(Actions 自动发 Release)。
@@ -159,7 +159,7 @@
 **要解决的问题**:导出 HTML 目前引用 CDN(`d3@7`、`markmap-view@0.18.12/dist/browser/index.js`、`markmap-lib@0.18.12/dist/browser/index.iife.js`、`katex@0.16.18` 的 css+js),打开需联网。用户希望可选"本地化"后,资源直接嵌入 HTML,断网也能渲染。
 
 **现有 CDN 常量**(`src/rendering/screenshot.ts` 顶部,版本与 `package.json` 同步):
-`D3_CDN`、`MARKMAP_VIEW_CDN`、`MARKMAP_LIB_CDN`、`KATEX_VERSION`、`KATEX_CDN`。
+`D3_CDN`、`MARKMAP_VIEW_CDN`、`MARKMAP_LIB_CDN`、`KATEX_VERSION`、`KATEX_CDN`,以及本地化时额外用到的 `HIGHLIGHT_VERSION`/`HIGHLIGHT_CDN`(highlight.js 11.11.1,与 markmap-lib 内置版本一致)。
 
 **可选方案**:
 - **方案 A(导出时 fetch 内联)**:导出时用 `fetch` 下载上述资源文本,替换 `<script src>`/`<link>` 为内联 `<script>`/`<style>`。优点:实现简单、不增大插件体积;缺点:导出当下仍需联网。
@@ -201,15 +201,16 @@
 5. **`replaceAsync` 必须串行 + 从后往前**(并发 `Promise.all` 会让 `visited` 误判循环引用)。
 6. **图片**:base64 内嵌(Obsidian `app://` 导出后不可用);宽度 = `|参数` > `htmlImageWidth`。
 7. **字体**:`extractTextFont()` 读 `--font-text-override` → `--font-text` → body fontFamily。
-8. **CDN 版本**:`markmap-* 0.18.12`、`katex 0.16.18`,与 `package.json` 同步;升级依赖时必须同步改模板常量。
+8. **CDN 版本**:`markmap-* 0.18.12`、`katex 0.16.18`、`highlight.js 11.11.1`,与 `package.json`/markmap-lib 内置版本同步;升级依赖时必须同步改模板常量。
 9. **pnpm 11**:配置在 `pnpm-workspace.yaml`(`patchedDependencies` obsidian.patch、`overrides` callbag、`allowBuilds` esbuild);CI 里安装用 `pnpm install --no-frozen-lockfile`。
 10. **webpack 配置**:用 `webpack.config.js`(不是 `.mts`,Node < 23.6 无法加载 .mts);构建命令 `pnpm run build`。
 11. **插件标识**:id=`obsidian-mindmap-nextgen-html`;版本号 `manifest.json`/`versions.json`/git tag 三者必须一致。
 12. **Release workflow**:`softprops/action-gh-release@v2` + `permissions: contents: write`(否则 403);tag 触发用的是 **tag 指向 commit 里的 workflow 文件** → 改 workflow 后需把 tag 移动到新 commit;workflow 被禁用时 push tag 不触发。
 13. **Open mindmap 标签匹配**:同时查 `metadataCache.getFileCache().tags`(inline)与 `frontmatter.tags`,去掉 `#` 后与 `mindmap` 比较(大小写不敏感)。
-14. **导出 HTML 当前需联网**(CDN);这是第 6.2 节要解决的点。
+14. **导出 HTML 的联网依赖**:默认模式仍走 CDN 需联网;开启 `htmlExportLocalize` 后资源全部内联、断网可看(导出当下需联网下载)。
 15. **图片必须包在 `<span>` 里**:`<img>` 独占行首会被当成 HTML block,吞掉后面的嵌套列表项(子分支挤成一行);导出预处理已改为 `<span><img …></span>`。导出模板还设置了 `user-select: none`(含 `#mindmap *`),否则拖动会选中文字而不是平移画布。
 16. **admonition 围栏解析不要回到固定正则**:围栏行尾空格、缩进、4+ 反引号都会让正则失配,导致整块变代码文本;当前 `convertAdmonitions` 逐行解析。模板 JS 里仍禁止出现裸反引号/反斜杠转义(注释里也不行)。
+17. **本地化实现细节**:本地化时用 `fetch` 下载 d3/markmap/katex/highlight.js,KaTeX CSS 只保留 woff2 字体并转 base64(共 20 个),内联资产由 `inlineStyle`/`inlineScript` 拼进 `headAssetsHtml`,`inlineScript` 会把 `</script` 转义成 `<\/script`;页面里 `mmngLocalize=true` 时跳过 `getUsedAssets`,否则会重复从 CDN 加载 katex CSS/webfontloader。下载失败会 `Notice` 并回退 CDN。
 
 ---
 
@@ -218,7 +219,7 @@
 ### 关键文件
 | 文件 | 作用 |
 |---|---|
-| `src/rendering/screenshot.ts` | **核心**:HTML 导出(`downloadHtml`、`preprocessMarkdown`、`buildEmbed`、`extractBlock`、`extractCalloutCss`、`extractTextFont`、`renderHtml`、CDN 常量) |
+| `src/rendering/screenshot.ts` | **核心**:HTML 导出(`downloadHtml`、`preprocessMarkdown`、`buildEmbed`、`extractBlock`、`extractCalloutCss`、`extractTextFont`、`extractThemeCss`、`renderHtml`、`convertAdmonitions`、`loadLocalizedAssets`、`inlineKatexCss`、CDN 常量) |
 | `src/rendering/renderer-tab.ts` | 保存 markdown/file/设置;`downloadHtml`(动态 import 导出模块) |
 | `src/views/view.ts` | 导图 Tab 右键菜单(仅 Export as HTML + 其他原有项) |
 | `src/views/mindmap-suggest.ts` | `Open mindmap` 弹窗 + 无标签确认框 + 标签匹配/模糊搜索 |
@@ -226,13 +227,13 @@
 | `src/core/events.ts` | 命令注册(`commandOpenByTag` 等) |
 | `src/views/event-listeners.ts` | 命令订阅(打开 SuggestModal) |
 | `src/settings/filesystem.ts` | 全局设置默认值/类型(`htmlImageWidth` 等) |
-| `src/settings/components/pages.ts` | 设置面板(现有"截图"小节、`HtmlImageWidth` 组件 → 待迁移到新"HTML 导出"小节) |
+| `src/settings/components/pages.ts` | 设置面板("截图"小节 + 新"HTML 导出"小节:图片宽度、主题、本地化开关) |
 | `src/translation/{en,zh-simplified,zh-traditional}.ts` | 三语言文案(`menu.export.html`、`commands.openMindmap`、`mindmapModal` 等) |
-| `manifest.json` / `versions.json` | 插件标识与版本(2.1.0) |
+| `manifest.json` / `versions.json` | 插件标识与版本(当前 2.1.0,下次发版升 2.2.0) |
 | `.github/workflows/release.yml` | 自动发布(tag 触发) |
 | `webpack.config.js` / `pnpm-workspace.yaml` | 构建/pnpm 11 配置 |
 | `test-embed-e2e.mjs` / `test-preprocess.mjs` | 回归测试(mock Obsidian) |
-| `README.md` | 功能说明(已含 Export as HTML 章节;未含 Open mindmap 命令) |
+| `README.md` | 功能说明(已含 Export as HTML 章节;未含 Open mindmap 命令与离线本地化说明) |
 | `test-export.mjs` | 旧 PNG/SVG 方案验证脚本,已过时(可删除,待确认) |
 | `GITHUB-ACTIONS-NOTES.md` | CI/CD 教学笔记(已移出工作区,不在本仓库) |
 
@@ -259,7 +260,7 @@ git tag v2.2.0 && git push origin v2.2.0   # 触发 Actions 发布
 
 ## 9. Git 记录(本次开发相关 commit;更早为原项目 400+ 历史)
 
-> 起点:`724172b pause for export feature`;当前 `HEAD = a1023ef`,tag `v2.1.0`,origin main 已同步。
+> 起点:`724172b pause for export feature`;当前 `HEAD = 0d8102a`,tag `v2.1.0`;`f91229e`、`0d8102a` 为本地 commit,尚未 push。
 > `87750f7` 被 tag `v2.0.0`。
 
 | commit | 主要涉及 |
@@ -278,9 +279,10 @@ git tag v2.2.0 && git push origin v2.2.0   # 触发 Actions 发布
 | `e07b3d2` Release 2.1.0: modernize release workflow | manifest/versions 2.1.0;release.yml → softprops/action-gh-release@v2 |
 | `a1023ef` ci: add contents:write permission (tag v2.1.0) | workflow 增加 `permissions: contents: write`,修复 403 |
 | `f91229e` Add HTML export theme options and fix export rendering | 亮暗主题、设置项重组、禁用文字选中、图片 span 修复、ad-note 围栏解析、回归断言 |
+| `0d8102a` Add offline localization for HTML export | `htmlExportLocalize` 设置、fetch 内联 d3/markmap/katex(含字体)/highlight.js、跳过 `getUsedAssets`、失败回退 CDN |
 
 ---
 
 ## 10. 给下一轮模型的启动提示
 
-主题/本地化/设置项重组均已实现。下一步:手动验证开启本地化后的导出(断网打开检查公式/表格/代码高亮)、补 README 与发布准备,然后升 2.2.0。发布前务必遵守第 7 节转义/块提取约束,并复核 CDN 常量与 `package.json`/markmap 内置版本(d3@7、markmap 0.18.12、katex 0.16.18、highlight.js 11.11.1)。工作区当前仅本地化相关改动待提交。
+主题/本地化/设置项重组均已实现并验证(离线导出断网验证通过,20 个 woff2 全部内嵌)。`f91229e`、`0d8102a` 已本地提交但尚未 push。下一步:补 README、LICENSE 与社区发布准备,然后升 2.2.0 并 push/tag。发布前务必遵守第 7 节转义/块提取约束,并复核 CDN 常量与 `package.json`/markmap 内置版本(d3@7、markmap 0.18.12、katex 0.16.18、highlight.js 11.11.1)。工作区当前干净。
