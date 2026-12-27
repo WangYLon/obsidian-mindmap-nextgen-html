@@ -76,11 +76,23 @@
 理由:用户确认(2026-12-26)。方案 A 满足"导出的 HTML 断网可看",且不增大插件体积;导出当下需联网。字体内嵌保证离线公式字形一致;默认关闭保持兼容与文件体积。实现上除五个 CDN 常量外,还内联 markmap 动态依赖的 highlight.js(脚本+CSS),本地化时跳过 `getUsedAssets` 运行时加载;fetch 失败时 `Notice` 提示并回退 CDN。
 被否决的选项:方案 B 打包进插件(main.js +约 2MB,用户未选);不内嵌字体(离线字形可能变化);默认开启(文件变大、导出依赖网络)。
 
+**决策 15:清理已失效的截图设置;导出页加工具栏;新增导出命令与批量导出。**
+理由:PNG/SVG 移除后 `screenshotBgColor`/`screenshotBgStyle`/`screenshotTextColor`/`screenshotTextColorEnabled` 已无渲染用途,删除可避免设置界面与 README 误导;导出 HTML 增加"适应窗口/全部展开/全部折叠/全屏/打印"按钮;命令面板新增单文件导出与批量导出。批量导出通过 Modal 输入目标文件夹(默认 `mindmap-html`,写入仓库内),而非连续触发浏览器下载;同名文件覆盖,同一批重名自动加 `-2` 后缀。
+被否决的选项:保留截图设置仅隐藏(代码继续堆积);批量导出用连续浏览器下载(易被浏览器拦截、用户难找到文件)。
+
+**决策 16:导出正文字体追加固定 fallback 栈;新增"自定义正文字体"设置(默认关闭,用选择器而非手输路径);打印自动适配整页。**
+理由:Obsidian 正文字体只是本机字体名,换机器会回退;追加系统 fallback 栈保证可读。自定义字体从仓库读取(`app.vault.adapter.readBinary`)并 base64 内嵌,支持 woff2/woff/ttf/otf;"从库中选择"用 Obsidian `SuggestModal` 文件选择器;库外字体不再提供自动导入,用户需自行复制到仓库后再选;未设字体/类型不支持/读取失败时 Notice 并回退 Obsidian 字体。开启自定义字体时先用 `document.fonts.load` 等字体就绪再 `setData`,避免按回退字体测量尺寸。打印时通过 `beforeprint` 把 SVG 切到覆盖全部内容的 viewBox 并移除缩放 transform,`afterprint` 恢复,避免手动缩放才能整页显示。
+被否决的选项:只加 fallback 不做自定义字体(用户要求两者都要);只把打印按钮改为 `mm.fit()`(仍会按屏幕比例裁剪,不解决整页问题);让用户手输字体路径(用户觉得麻烦)。
+
+**决策 17:导出命令流程向"打开思维导图"对齐;批量导出改为勾选。**
+理由:单文件导出命令打开 `MindmapSuggestModal`(空输入列 #mindmap 笔记、输入时搜索全部笔记、实时模糊查询),选中后导出;批量导出打开自定义 Modal,列出 #mindmap 笔记并带复选框、实时筛选、全选/清空、已选计数和目标文件夹,未选中时导出按钮禁用。不再自动导出全部 #mindmap 笔记。
+被否决的选项:命令直接导出当前活动文件(用户觉得流程怪);批量导出全部标签笔记(笔记太多)。
+
 ---
 
 ## 3. 当前状态
 
-**代码(分支 `main`,当前 HEAD 为本地 commit `0d8102a`,tag `v2.1.0`;`f91229e`、`0d8102a` 尚未 push 到 origin `WangYLon/obsidian-mindmap-nextgen-html`):**
+**代码(分支 `main`,功能提交 `4e85292` 已本地提交、尚未 push;`cce8d94` 及之前已 push 到 origin `WangYLon/obsidian-mindmap-nextgen-html`,tag `v2.1.0`;本次文档同步提交在 `4e85292` 之后):**
 
 - ✅ HTML 导出(菜单:Export as HTML;菜单项只剩这一项导出)
   - markdown 预处理:`preprocessMarkdown`(图片 base64 + 宽度、嵌入块 → `<mmng-embed data-index>` + embeds 数组、`bulletifyBareEmbeds`、普通 wikilink → a)
@@ -101,8 +113,14 @@
 - ✅ 修复:嵌入块内 `ad-<type>` admonition 围栏改为逐行解析(允许围栏行尾空格、缩进、更长围栏),带 `title:` 与表格的 ad-note 现在能正常渲染为 callout + 表格;`buildEmbed` 的围栏探测也允许行首空白
 - ✅ HTML 导出本地化(未发布):`htmlExportLocalize: boolean`,默认 `false`;开启后导出时 fetch 并内联 `d3@7`、`markmap-view@0.18.12`、`markmap-lib@0.18.12`、`katex@0.16.18`(css + js + woff2 字体内嵌)与 `highlight.js@11.11.1`(js+css);本地化时跳过运行时 `getUsedAssets`;fetch 失败 `Notice` 提示并回退 CDN
 - ✅ 设置项:HTML 导出主题 + 本地化开关均在"HTML 导出"小节;三语言文案与 notice 已补
+- ✅ 清理失效截图设置:移除 `screenshotBgColor`/`screenshotBgStyle`/`screenshotTextColor`/`screenshotTextColorEnabled` 及其设置 UI、翻译、README 引用
+- ✅ 导出 HTML 工具栏:适应窗口 / 全部展开 / 全部折叠 / 全屏(可切换文案)/ 打印,三语言标签
+- ✅ 导出命令与批量导出:`mindmapnextgen:export-html`(先打开与 Open mindmap 一致的笔记选择器,选中后导出)、`mindmapnextgen:export-all-html`(带复选框/实时筛选/全选清空的笔记多选 Modal,导出到仓库文件夹,默认 `mindmap-html`)
+- ✅ 本地化资源增加会话内内存缓存,批量导出不会重复下载;文档同步后重新导出仍为内联
+- ✅ 正文字体回退与自定义字体:导出 `font-family` 追加固定系统 fallback 栈;新增"自定义正文字体"设置(`htmlExportCustomFontEnabled` 默认 false),点击"从库中选择"用 Obsidian SuggestModal 选库内字体(库外字体需先复制进仓库);woff2/woff/ttf/otf base64 内嵌;失败回退 Obsidian 字体
+- ✅ 打印适配:打印前临时用覆盖全部内容的 viewBox 替换缩放 transform,打印后恢复;工具栏打印按钮与 Ctrl+P 均生效
 
-**工作区**:干净(`f91229e` 主题与修复、`0d8102a` 离线本地化均已提交,尚未 push);`GITHUB-ACTIONS-NOTES.md` 已移出工作区;无其他未跟踪文件(以 `git status` 为准)。
+**工作区**:干净;功能改动在 `4e85292`,本次文档同步在其后;`GITHUB-ACTIONS-NOTES.md` 已移出工作区(以 `git status` 为准)。
 
 ---
 
@@ -113,7 +131,7 @@
 | 1 | HTML 导出暗色主题(dark/light 设置 + 画布/文字配色 + 嵌入块白字白底问题) | 已完成并手动验证 | 已确认:auto/light/dark,默认 light,用 Obsidian 主题色 |
 | 2 | HTML 导出本地化/离线资源(localize 设置) | 已完成并手动验证(20 个 woff2 全部内嵌,断网可打开) | 方案 A(导出时 fetch)+ 内嵌字体 + 默认关闭;见 6.2 |
 | 3 | 设置项重组:新建"HTML 导出"小节,移出 `htmlImageWidth` 并加入 dark/light、localize | 已完成 | 三语言翻译已补 |
-| 4 | 截图设置(screenshotBgColor/screenshotTextColor 等)在 PNG 移除后已无实际用途 | 待确认 | 用户决定清理/隐藏/保留 |
+| 4 | 截图设置(screenshotBgColor/screenshotTextColor 等)在 PNG 移除后已无实际用途 | 已完成 | 已按用户要求删除 |
 | 5 | README 完善(补 Open mindmap 命令、导出截图、安装/发布说明) | 待做 | — |
 | 6 | LICENSE 文件(仓库无 LICENSE) | 待确认 | 用户确认原项目许可;社区发布需要 |
 | 7 | 提交 Obsidian 社区插件库(PR 到 obsidianmd/obsidian-releases) | 待做 | 5、6 完成 + 满足社区规范 |
@@ -123,8 +141,8 @@
 
 ## 5. 下一步建议
 
-1. 主题、本地化、设置项重组均已完成并验证;接下来补 README 与发布准备。
-2. **实现顺序**:README/截图 → LICENSE 与社区发布准备 → 版本 2.2.0。
+1. 主题、本地化、设置项重组、工具栏、导出命令/批量导出、字体 fallback/自定义字体、打印适配均已完成并验证;接下来补 README 与发布准备。
+2. **实现顺序**:README/截图 → LICENSE 与社区发布准备 → push `4e85292` → 版本 2.2.0。
 3. 每次改导出模板后,注意"关键约束"里的转义规则,防止再次出现 `Invalid or unexpected token`。
 4. 验证时至少覆盖:嵌套列表(同级排除)、ad-note callout、图片宽度、公式、暗色下的嵌入块可读性、离线打开(断网)渲染。
 5. 发布:改 `manifest.json`/`versions.json` → `pnpm run build` → `git tag v2.2.0 && git push origin v2.2.0`(Actions 自动发 Release)。
@@ -183,6 +201,7 @@
 | HTML 导出图片宽度 | `htmlImageWidth` | **从"截图"小节移出**(当前已存在,默认 300) |
 | HTML 导出主题 | `htmlExportTheme` | `light`/`dark`/`auto`,默认 `light` |
 | 本地化资源 | `htmlExportLocalize` | boolean,默认 `false` |
+| 自定义正文字体 | `htmlExportCustomFontEnabled` / `htmlExportCustomFontFile` | 默认关闭;仓库内字体路径,开启后内嵌 |
 
 - 涉及:SectionHtmlExportHeading(新翻译)、HtmlImageWidth 迁移、新字段默认值(`settings/filesystem.ts`)、三语言文案。
 - 现有"截图"小节其余设置(screenshotBgColor / screenshotTextColor 等)在 PNG 移除后**可能已无用**,是否清理由用户决定(待确认,见未完成项 4)。
@@ -211,6 +230,8 @@
 15. **图片必须包在 `<span>` 里**:`<img>` 独占行首会被当成 HTML block,吞掉后面的嵌套列表项(子分支挤成一行);导出预处理已改为 `<span><img …></span>`。导出模板还设置了 `user-select: none`(含 `#mindmap *`),否则拖动会选中文字而不是平移画布。
 16. **admonition 围栏解析不要回到固定正则**:围栏行尾空格、缩进、4+ 反引号都会让正则失配,导致整块变代码文本;当前 `convertAdmonitions` 逐行解析。模板 JS 里仍禁止出现裸反引号/反斜杠转义(注释里也不行)。
 17. **本地化实现细节**:本地化时用 `fetch` 下载 d3/markmap/katex/highlight.js,KaTeX CSS 只保留 woff2 字体并转 base64(共 20 个),内联资产由 `inlineStyle`/`inlineScript` 拼进 `headAssetsHtml`,`inlineScript` 会把 `</script` 转义成 `<\/script`;页面里 `mmngLocalize=true` 时跳过 `getUsedAssets`,否则会重复从 CDN 加载 katex CSS/webfontloader。下载失败会 `Notice` 并回退 CDN。
+18. **导出工具栏/命令**:展开/折叠全部直接修改 `mm.state.data` 上各节点的 `payload.fold` 后调用 `mm.renderData()`;批量导出通过 Modal 把 HTML 写入仓库文件夹默认 `mindmap-html`(同名覆盖、批内重名加 `-2`),不要改成连续触发浏览器下载。截图设置已删除,不要再从旧设置里读取。
+19. **正文字体与打印**:导出字体必须是 `[自定义字体?, Obsidian 字体, 固定系统 fallback 栈]` 顺序;自定义字体用 `htmlExportCustomFontEnabled` + `htmlExportCustomFontFile`(仓库相对路径),用 `VaultFontSuggestModal` 选库内字体,库外字体需用户先复制进仓库,读取失败只 Notice 回退、不中断导出。打印依赖 `beforeprint` 设置 viewBox、`afterprint` 恢复,不要用 `mm.fit()` 代替(按屏幕比例会裁剪)。
 
 ---
 
@@ -221,6 +242,9 @@
 |---|---|
 | `src/rendering/screenshot.ts` | **核心**:HTML 导出(`downloadHtml`、`preprocessMarkdown`、`buildEmbed`、`extractBlock`、`extractCalloutCss`、`extractTextFont`、`extractThemeCss`、`renderHtml`、`convertAdmonitions`、`loadLocalizedAssets`、`inlineKatexCss`、CDN 常量) |
 | `src/rendering/renderer-tab.ts` | 保存 markdown/file/设置;`downloadHtml`(动态 import 导出模块) |
+| `src/export/export-commands.ts` | 新增:命令面板单人导出(复用笔记选择器)、批量导出多选 Modal(复选框/筛选/文件夹)、写入仓库文件夹与去重 |
+| `src/rendering/custom-font-picker.ts` | 新增:库内字体 SuggestModal(仅列出仓库内字体) |
+| `src/views/mindmap-tag.ts` | 新增:`hasMindmapTag`/`getMindmapFiles` 标签匹配工具(供 Suggest 与批量导出复用) |
 | `src/views/view.ts` | 导图 Tab 右键菜单(仅 Export as HTML + 其他原有项) |
 | `src/views/mindmap-suggest.ts` | `Open mindmap` 弹窗 + 无标签确认框 + 标签匹配/模糊搜索 |
 | `src/views/leaf-manager.ts` | `leafManager.new(subject, asTab)`(asTab=true → 普通标签页) |
@@ -260,7 +284,7 @@ git tag v2.2.0 && git push origin v2.2.0   # 触发 Actions 发布
 
 ## 9. Git 记录(本次开发相关 commit;更早为原项目 400+ 历史)
 
-> 起点:`724172b pause for export feature`;当前 `HEAD = 0d8102a`,tag `v2.1.0`;`f91229e`、`0d8102a` 为本地 commit,尚未 push。
+> 起点:`724172b pause for export feature`;功能提交 `4e85292` 为本地提交(尚未 push);`cce8d94` 及之前已 push;tag `v2.1.0`。
 > `87750f7` 被 tag `v2.0.0`。
 
 | commit | 主要涉及 |
@@ -280,9 +304,11 @@ git tag v2.2.0 && git push origin v2.2.0   # 触发 Actions 发布
 | `a1023ef` ci: add contents:write permission (tag v2.1.0) | workflow 增加 `permissions: contents: write`,修复 403 |
 | `f91229e` Add HTML export theme options and fix export rendering | 亮暗主题、设置项重组、禁用文字选中、图片 span 修复、ad-note 围栏解析、回归断言 |
 | `0d8102a` Add offline localization for HTML export | `htmlExportLocalize` 设置、fetch 内联 d3/markmap/katex(含字体)/highlight.js、跳过 `getUsedAssets`、失败回退 CDN |
+| `cce8d94` Sync handover notes for theme and offline localization | 交接文档同步 |
+| `4e85292` Improve HTML export: toolbar, fonts, print, and export pickers | 清理截图设置、工具栏、字体 fallback/自定义字体、打印整页适配、导出命令选择器与批量勾选 Modal、本地化资源缓存 |
 
 ---
 
 ## 10. 给下一轮模型的启动提示
 
-主题/本地化/设置项重组均已实现并验证(离线导出断网验证通过,20 个 woff2 全部内嵌)。`f91229e`、`0d8102a` 已本地提交但尚未 push。下一步:补 README、LICENSE 与社区发布准备,然后升 2.2.0 并 push/tag。发布前务必遵守第 7 节转义/块提取约束,并复核 CDN 常量与 `package.json`/markmap 内置版本(d3@7、markmap 0.18.12、katex 0.16.18、highlight.js 11.11.1)。工作区当前干净。
+主题/本地化/设置项重组、工具栏、字体 fallback + 自定义字体选择器、打印整页适配、导出命令(复用笔记选择器) + 批量导出(复选框多选)均已实现并验证,功能代码在本地提交 `4e85292`(尚未 push)。下一步:补 README/License、准备社区发布,升 2.2.0 并 push/tag。发布前遵守第 7 节约束并复核 CDN 常量与 `package.json`/markmap 内置版本(d3@7、markmap 0.18.12、katex 0.16.18、highlight.js 11.11.1)。
