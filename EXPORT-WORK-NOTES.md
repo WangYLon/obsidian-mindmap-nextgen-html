@@ -1,6 +1,6 @@
 # 项目交接文档 — Mindmap NextGen (HTML Export)
 
-> 最后更新:2026-12-26
+> 最后更新:2026-12-27
 > 用途:让下一轮接手的模型/开发者快速掌握:目标、已验证的决策、当前状态、待办、约束和操作入口。
 > 详细技术复盘见本文档"关键约束"与第 6 节;CI/CD 教学笔记 `GITHUB-ACTIONS-NOTES.md` 已移出工作区(不在本仓库)。
 
@@ -14,7 +14,7 @@
 2. **`Open mindmap` 命令**:命令面板直接选择带 `#mindmap` 标签的笔记打开固定式导图(无需先打开笔记),输入时模糊搜索全部笔记,无标签时确认后强行打开。
 3. **可发布**:fork 到个人仓库并按 Obsidian 插件规范发布(已完成 v2.1.0 发布)。
 
-**当前已发布 v2.1.0;第 6 节的暗色主题、离线本地化、HTML 导出设置项重组已在本地完成并提交(commit `f91229e`、`0d8102a`),尚未发版。**
+**当前已发布 v2.1.0;第 6 节的暗色主题、离线本地化、HTML 导出设置项重组,以及工具栏、导出命令/批量导出、字体、打印、资源缓存、导出位置与自动定位均已在本地实现并提交(见第 9 节),尚未发版。**
 
 ---
 
@@ -73,7 +73,7 @@
 被否决的选项:只给旧正则补 `\s*`(仍无法处理缩进围栏和 4+ 反引号)。
 
 **决策 14:HTML 导出本地化采用"导出时 fetch 并内联"方案 A;KaTeX 字体内嵌(仅 woff2);默认关闭。**
-理由:用户确认(2026-12-26)。方案 A 满足"导出的 HTML 断网可看",且不增大插件体积;导出当下需联网。字体内嵌保证离线公式字形一致;默认关闭保持兼容与文件体积。实现上除五个 CDN 常量外,还内联 markmap 动态依赖的 highlight.js(脚本+CSS),本地化时跳过 `getUsedAssets` 运行时加载;fetch 失败时 `Notice` 提示并回退 CDN。
+理由:用户确认(2026-12-26)。方案 A 满足"导出的 HTML 断网可看",且不增大插件体积;导出当下需联网。字体内嵌保证离线公式字形一致;默认关闭保持兼容与文件体积。实现上除五个 CDN 常量外,还内联 markmap 动态依赖的 highlight.js(脚本+CSS),本地化时跳过 `getUsedAssets` 运行时加载;fetch 失败时 `Notice` 提示并回退 CDN。下载后的资源还会按版本签名缓存到插件目录 `html-export-assets.cache.json`,首次导出后后续即使断网也能复用缓存。
 被否决的选项:方案 B 打包进插件(main.js +约 2MB,用户未选);不内嵌字体(离线字形可能变化);默认开启(文件变大、导出依赖网络)。
 
 **决策 15:清理已失效的截图设置;导出页加工具栏;新增导出命令与批量导出。**
@@ -85,14 +85,22 @@
 被否决的选项:只加 fallback 不做自定义字体(用户要求两者都要);只把打印按钮改为 `mm.fit()`(仍会按屏幕比例裁剪,不解决整页问题);让用户手输字体路径(用户觉得麻烦)。
 
 **决策 17:导出命令流程向"打开思维导图"对齐;批量导出改为勾选。**
-理由:单文件导出命令打开 `MindmapSuggestModal`(空输入列 #mindmap 笔记、输入时搜索全部笔记、实时模糊查询),选中后导出;批量导出打开自定义 Modal,列出 #mindmap 笔记并带复选框、实时筛选、全选/清空、已选计数和目标文件夹,未选中时导出按钮禁用。不再自动导出全部 #mindmap 笔记。
+理由:单文件导出命令打开 `MindmapSuggestModal`(空输入列 #mindmap 笔记、输入时搜索全部笔记、实时模糊查询),选中后导出;批量导出打开自定义 Modal,列出 #mindmap 笔记并带复选框、实时筛选、全选/清空、已选计数,未选中时导出按钮禁用;目标文件夹统一取自设置"HTML 导出位置"。不再自动导出全部 #mindmap 笔记。
 被否决的选项:命令直接导出当前活动文件(用户觉得流程怪);批量导出全部标签笔记(笔记太多)。
+
+**决策 18:导出后自动在系统文件管理器中定位导出文件(不打开文件)。**
+理由:单文件与批量导出都写入选定的仓库文件夹后,用 `FileSystemAdapter.getFullPath` + `shell.showItemInFolder` 定位文件(批量选第一个成功文件;失败/移动端回退 `app.showInFolder` 或跳过);不会打开文件本身。
+被否决的选项:依赖浏览器下载后猜测文件名/目录(不可靠);直接打开导出文件(用户明确只要选中)。
+
+**决策 19:新增"HTML 导出位置"设置,所有 HTML 导出统一写入该仓库文件夹。**
+理由:用户要求(2026-12-27)。`htmlExportFolder` 默认 `mindmap-html`;设置项可手动输入路径,也可用 `VaultFolderSuggestModal` 选库内文件夹;`writeHtmlToVault` 负责创建不存在的文件夹,单文件按 basename 覆盖,批量保留批内重名 `-2` 规则。单文件导出不再走浏览器下载/系统 Downloads,`downloadBlob` 与 Downloads 直写逻辑已删除。
+被否决的选项:保留浏览器下载(拿不到路径且与批量导出位置不一致);批量 Modal 内再单独选文件夹(用户要求和单个统一走设置)。
 
 ---
 
 ## 3. 当前状态
 
-**代码(分支 `main`,功能提交 `4e85292` 已本地提交、尚未 push;`cce8d94` 及之前已 push 到 origin `WangYLon/obsidian-mindmap-nextgen-html`,tag `v2.1.0`;本次文档同步提交在 `4e85292` 之后):**
+**代码(分支 `main`,功能提交 `f302ae1` 已本地提交、尚未 push;`e71dc10` 及之前为更早的本地提交,`cce8d94` 及之前已 push 到 origin `WangYLon/obsidian-mindmap-nextgen-html`,tag `v2.1.0`;本文档的最终同步提交在 `f302ae1` 之后):**
 
 - ✅ HTML 导出(菜单:Export as HTML;菜单项只剩这一项导出)
   - markdown 预处理:`preprocessMarkdown`(图片 base64 + 宽度、嵌入块 → `<mmng-embed data-index>` + embeds 数组、`bulletifyBareEmbeds`、普通 wikilink → a)
@@ -105,8 +113,8 @@
 - ✅ 发布流程:`.github/workflows/release.yml` → `softprops/action-gh-release@v2`,`permissions: contents: write`,`pnpm install --no-frozen-lockfile`,上传 zip + 三件套
 - ✅ 版本文件:`manifest.json` id=`obsidian-mindmap-nextgen-html`, name=`Mindmap NextGen (HTML Export)`, version=`2.1.0`;`versions.json` 含 `"2.1.0": "1.0.0"`
 - ✅ v2.1.0 Release 已由 Actions 成功创建(assets:zip / main.js / manifest.json / styles.css)
-- ✅ 验证脚本:`test-embed-e2e.mjs`(mock Obsidian 的预处理+块提取+markmap 转换全链)、`test-preprocess.mjs`(纯函数);`test-export.mjs` 是旧 PNG/SVG 方案(纯 SVG/iframe)的验证脚本,已过时但仍存在
-- ✅ README 已更新导出章节(尚未包含 Open mindmap 命令说明)
+- ✅ 验证脚本:`test-embed-e2e.mjs`(mock Obsidian 的预处理+块提取+markmap 转换全链)、`test-preprocess.mjs`(纯函数);`test-export.mjs` 是旧 PNG/SVG 方案(纯 SVG/iframe)的验证脚本,已过时但仍存在;`pnpm test`(vitest)当前有 1 个既有失败(`parse-internal-links.test.ts` 中带空格的 Markdown 链接),与导出无关
+- ✅ README 已重写为完整文档:功能、安装、命令、HTML 导出细节(位置/定位/工具栏/主题/字体/离线缓存/嵌入块/打印/限制)、设置、开发架构与发布流程、已知测试状态
 - ✅ HTML 导出亮暗主题(未发布):`htmlExportTheme: 'light' | 'dark' | 'auto'`,默认 `light`;导出时按目标主题读取 Obsidian 主题变量(`--background-primary`、`--text-normal`、`--code-background` 等)生成 `--mmng-*` / `--markmap-*` 配色,并提取该主题下的 callout 样式;嵌入块的 pre/code/table/callout 回退样式改用主题变量
 - ✅ 设置项:新增"HTML 导出"小节(`SectionHtmlExportHeading`),`htmlImageWidth` 从"截图"小节移入,并新增 HTML 导出主题下拉;三语言文案已补
 - ✅ 修复:导出页禁用文字选中(拖动画布直接平移);图片改为 `<span><img></span>` 包裹,修复图片项下的嵌套列表被合并成一个节点的问题;`test-embed-e2e.mjs` 增加对应回归断言
@@ -116,11 +124,13 @@
 - ✅ 清理失效截图设置:移除 `screenshotBgColor`/`screenshotBgStyle`/`screenshotTextColor`/`screenshotTextColorEnabled` 及其设置 UI、翻译、README 引用
 - ✅ 导出 HTML 工具栏:适应窗口 / 全部展开 / 全部折叠 / 全屏(可切换文案)/ 打印,三语言标签
 - ✅ 导出命令与批量导出:`mindmapnextgen:export-html`(先打开与 Open mindmap 一致的笔记选择器,选中后导出)、`mindmapnextgen:export-all-html`(带复选框/实时筛选/全选清空的笔记多选 Modal,导出到仓库文件夹,默认 `mindmap-html`)
-- ✅ 本地化资源增加会话内内存缓存,批量导出不会重复下载;文档同步后重新导出仍为内联
+- ✅ 本地化资源持久缓存:按版本签名缓存到插件目录 `html-export-assets.cache.json`;首次导出下载并写缓存,后续断网可直接复用;会话内另有内存 Promise 缓存避免批量重复读盘
+- ✅ 导出后自动定位:单文件与批量导出写入仓库文件夹后,用系统文件管理器选中该文件(批量选中第一个成功文件);不打开文件本身
+- ✅ HTML 导出位置设置:`htmlExportFolder` 默认 `mindmap-html`;可手动输入或通过文件夹选择器选取;所有单文件/批量/右键导出都写入此文件夹;文件夹不存在会自动创建
 - ✅ 正文字体回退与自定义字体:导出 `font-family` 追加固定系统 fallback 栈;新增"自定义正文字体"设置(`htmlExportCustomFontEnabled` 默认 false),点击"从库中选择"用 Obsidian SuggestModal 选库内字体(库外字体需先复制进仓库);woff2/woff/ttf/otf base64 内嵌;失败回退 Obsidian 字体
 - ✅ 打印适配:打印前临时用覆盖全部内容的 viewBox 替换缩放 transform,打印后恢复;工具栏打印按钮与 Ctrl+P 均生效
 
-**工作区**:干净;功能改动在 `4e85292`,本次文档同步在其后;`GITHUB-ACTIONS-NOTES.md` 已移出工作区(以 `git status` 为准)。
+**工作区**:代码与 README 改动已在 `f302ae1`;本文档同步后工作区干净;`GITHUB-ACTIONS-NOTES.md` 已移出工作区(以 `git status` 为准)。
 
 ---
 
@@ -132,7 +142,7 @@
 | 2 | HTML 导出本地化/离线资源(localize 设置) | 已完成并手动验证(20 个 woff2 全部内嵌,断网可打开) | 方案 A(导出时 fetch)+ 内嵌字体 + 默认关闭;见 6.2 |
 | 3 | 设置项重组:新建"HTML 导出"小节,移出 `htmlImageWidth` 并加入 dark/light、localize | 已完成 | 三语言翻译已补 |
 | 4 | 截图设置(screenshotBgColor/screenshotTextColor 等)在 PNG 移除后已无实际用途 | 已完成 | 已按用户要求删除 |
-| 5 | README 完善(补 Open mindmap 命令、导出截图、安装/发布说明) | 待做 | — |
+| 5 | README 完善(补 Open mindmap 命令、导出截图、安装/发布说明) | 已完成(详细版) | 已覆盖全部功能与开发流程 |
 | 6 | LICENSE 文件(仓库无 LICENSE) | 待确认 | 用户确认原项目许可;社区发布需要 |
 | 7 | 提交 Obsidian 社区插件库(PR 到 obsidianmd/obsidian-releases) | 待做 | 5、6 完成 + 满足社区规范 |
 | 8 | 版本 2.2.0(下一次发布) | 待做 | 新功能完成;改 manifest/versions + tag |
@@ -141,8 +151,8 @@
 
 ## 5. 下一步建议
 
-1. 主题、本地化、设置项重组、工具栏、导出命令/批量导出、字体 fallback/自定义字体、打印适配均已完成并验证;接下来补 README 与发布准备。
-2. **实现顺序**:README/截图 → LICENSE 与社区发布准备 → push `4e85292` → 版本 2.2.0。
+1. 主题、本地化、设置项重组、工具栏、导出命令/批量导出、字体 fallback/自定义字体、打印适配、导出位置/自动定位、资源持久缓存与 README 均已完成并验证;接下来补 LICENSE、准备社区发布。
+2. **实现顺序**:LICENSE 与社区发布准备 → push 本地提交(`4e85292`、`e71dc10`、`f302ae1`) → 版本 2.2.0。
 3. 每次改导出模板后,注意"关键约束"里的转义规则,防止再次出现 `Invalid or unexpected token`。
 4. 验证时至少覆盖:嵌套列表(同级排除)、ad-note callout、图片宽度、公式、暗色下的嵌入块可读性、离线打开(断网)渲染。
 5. 发布:改 `manifest.json`/`versions.json` → `pnpm run build` → `git tag v2.2.0 && git push origin v2.2.0`(Actions 自动发 Release)。
@@ -198,6 +208,7 @@
 
 | 设置项 | 字段 | 说明 |
 |---|---|---|
+| HTML 导出位置 | `htmlExportFolder` | 仓库内文件夹,默认 `mindmap-html`;单文件/批量统一写入 |
 | HTML 导出图片宽度 | `htmlImageWidth` | **从"截图"小节移出**(当前已存在,默认 300) |
 | HTML 导出主题 | `htmlExportTheme` | `light`/`dark`/`auto`,默认 `light` |
 | 本地化资源 | `htmlExportLocalize` | boolean,默认 `false` |
@@ -229,9 +240,11 @@
 14. **导出 HTML 的联网依赖**:默认模式仍走 CDN 需联网;开启 `htmlExportLocalize` 后资源全部内联、断网可看(导出当下需联网下载)。
 15. **图片必须包在 `<span>` 里**:`<img>` 独占行首会被当成 HTML block,吞掉后面的嵌套列表项(子分支挤成一行);导出预处理已改为 `<span><img …></span>`。导出模板还设置了 `user-select: none`(含 `#mindmap *`),否则拖动会选中文字而不是平移画布。
 16. **admonition 围栏解析不要回到固定正则**:围栏行尾空格、缩进、4+ 反引号都会让正则失配,导致整块变代码文本;当前 `convertAdmonitions` 逐行解析。模板 JS 里仍禁止出现裸反引号/反斜杠转义(注释里也不行)。
-17. **本地化实现细节**:本地化时用 `fetch` 下载 d3/markmap/katex/highlight.js,KaTeX CSS 只保留 woff2 字体并转 base64(共 20 个),内联资产由 `inlineStyle`/`inlineScript` 拼进 `headAssetsHtml`,`inlineScript` 会把 `</script` 转义成 `<\/script`;页面里 `mmngLocalize=true` 时跳过 `getUsedAssets`,否则会重复从 CDN 加载 katex CSS/webfontloader。下载失败会 `Notice` 并回退 CDN。
+17. **本地化实现细节**:本地化时用 `fetch` 下载 d3/markmap/katex/highlight.js,KaTeX CSS 只保留 woff2 字体并转 base64(共 20 个),内联资产由 `inlineStyle`/`inlineScript` 拼进 `headAssetsHtml`,`inlineScript` 会把 `</script` 转义成 `<\/script`;页面里 `mmngLocalize=true` 时跳过 `getUsedAssets`,否则会重复从 CDN 加载 katex CSS/webfontloader。下载失败会 `Notice` 并回退 CDN。缓存文件为插件目录 `html-export-assets.cache.json`,签名包含缓存格式号与 d3/markmap/katex/highlight 版本;读写失败只 `console.warn`,不影响导出;不要塞进 `data.json`,避免每次保存设置都重写大文件。
 18. **导出工具栏/命令**:展开/折叠全部直接修改 `mm.state.data` 上各节点的 `payload.fold` 后调用 `mm.renderData()`;批量导出通过 Modal 把 HTML 写入仓库文件夹默认 `mindmap-html`(同名覆盖、批内重名加 `-2`),不要改成连续触发浏览器下载。截图设置已删除,不要再从旧设置里读取。
 19. **正文字体与打印**:导出字体必须是 `[自定义字体?, Obsidian 字体, 固定系统 fallback 栈]` 顺序;自定义字体用 `htmlExportCustomFontEnabled` + `htmlExportCustomFontFile`(仓库相对路径),用 `VaultFontSuggestModal` 选库内字体,库外字体需用户先复制进仓库,读取失败只 Notice 回退、不中断导出。打印依赖 `beforeprint` 设置 viewBox、`afterprint` 恢复,不要用 `mm.fit()` 代替(按屏幕比例会裁剪)。
+20. **导出后定位**:所有导出都先写入选定仓库文件夹,再在桌面端用 `adapter.getFullPath` + `shell.showItemInFolder` 定位文件(批量只定位第一个成功文件);失败时 `app.showInFolder` 兜底,移动端跳过。不要改回纯浏览器下载,否则拿不到保存路径。
+21. **HTML 导出位置**:`htmlExportFolder` 默认为 `mindmap-html`,空值按默认处理;统一经由 `src/utilities/vault-export.ts` 的 `getHtmlExportFolder`/`ensureVaultFolder`/`writeHtmlToVault` 写入,单文件覆盖同名、批量批内重名加 `-2`。文件夹选择器是 `src/views/vault-folder-suggest.ts`;单文件导出也必须走这里。
 
 ---
 
@@ -244,6 +257,9 @@
 | `src/rendering/renderer-tab.ts` | 保存 markdown/file/设置;`downloadHtml`(动态 import 导出模块) |
 | `src/export/export-commands.ts` | 新增:命令面板单人导出(复用笔记选择器)、批量导出多选 Modal(复选框/筛选/文件夹)、写入仓库文件夹与去重 |
 | `src/rendering/custom-font-picker.ts` | 新增:库内字体 SuggestModal(仅列出仓库内字体) |
+| `src/utilities/file-reveal.ts` | 新增:Electron `shell.showItemInFolder`、仓库文件定位(`app.showInFolder` 兜底) |
+| `src/utilities/vault-export.ts` | 新增:HTML 导出位置读取/文件夹创建/写入仓库(单文件与批量共用) |
+| `src/views/vault-folder-suggest.ts` | 新增:库内文件夹选择 SuggestModal |
 | `src/views/mindmap-tag.ts` | 新增:`hasMindmapTag`/`getMindmapFiles` 标签匹配工具(供 Suggest 与批量导出复用) |
 | `src/views/view.ts` | 导图 Tab 右键菜单(仅 Export as HTML + 其他原有项) |
 | `src/views/mindmap-suggest.ts` | `Open mindmap` 弹窗 + 无标签确认框 + 标签匹配/模糊搜索 |
@@ -257,7 +273,7 @@
 | `.github/workflows/release.yml` | 自动发布(tag 触发) |
 | `webpack.config.js` / `pnpm-workspace.yaml` | 构建/pnpm 11 配置 |
 | `test-embed-e2e.mjs` / `test-preprocess.mjs` | 回归测试(mock Obsidian) |
-| `README.md` | 功能说明(已含 Export as HTML 章节;未含 Open mindmap 命令与离线本地化说明) |
+| `README.md` | 完整用户/开发者文档:命令、HTML 导出细节、设置、架构、测试与发布 |
 | `test-export.mjs` | 旧 PNG/SVG 方案验证脚本,已过时(可删除,待确认) |
 | `GITHUB-ACTIONS-NOTES.md` | CI/CD 教学笔记(已移出工作区,不在本仓库) |
 
@@ -284,7 +300,7 @@ git tag v2.2.0 && git push origin v2.2.0   # 触发 Actions 发布
 
 ## 9. Git 记录(本次开发相关 commit;更早为原项目 400+ 历史)
 
-> 起点:`724172b pause for export feature`;功能提交 `4e85292` 为本地提交(尚未 push);`cce8d94` 及之前已 push;tag `v2.1.0`。
+> 起点:`724172b pause for export feature`;`4e85292`(功能)、`e71dc10`(文档同步)、`f302ae1`(导出位置/定位/缓存 + README)为本地提交(尚未 push);`cce8d94` 及之前已 push;tag `v2.1.0`。
 > `87750f7` 被 tag `v2.0.0`。
 
 | commit | 主要涉及 |
@@ -306,9 +322,11 @@ git tag v2.2.0 && git push origin v2.2.0   # 触发 Actions 发布
 | `0d8102a` Add offline localization for HTML export | `htmlExportLocalize` 设置、fetch 内联 d3/markmap/katex(含字体)/highlight.js、跳过 `getUsedAssets`、失败回退 CDN |
 | `cce8d94` Sync handover notes for theme and offline localization | 交接文档同步 |
 | `4e85292` Improve HTML export: toolbar, fonts, print, and export pickers | 清理截图设置、工具栏、字体 fallback/自定义字体、打印整页适配、导出命令选择器与批量勾选 Modal、本地化资源缓存 |
+| `e71dc10` Sync handover notes for export improvements | 交接文档同步 |
+| `f302ae1` Add export folder setting, reveal in file manager, and asset cache | `htmlExportFolder` 设置与文件夹选择器、仓库文件夹写入、导出后定位、本地化资源持久缓存、README 重写 |
 
 ---
 
 ## 10. 给下一轮模型的启动提示
 
-主题/本地化/设置项重组、工具栏、字体 fallback + 自定义字体选择器、打印整页适配、导出命令(复用笔记选择器) + 批量导出(复选框多选)均已实现并验证,功能代码在本地提交 `4e85292`(尚未 push)。下一步:补 README/License、准备社区发布,升 2.2.0 并 push/tag。发布前遵守第 7 节约束并复核 CDN 常量与 `package.json`/markmap 内置版本(d3@7、markmap 0.18.12、katex 0.16.18、highlight.js 11.11.1)。
+主题/本地化/设置项重组、工具栏、字体 fallback + 自定义字体选择器、打印整页适配、导出命令(复用笔记选择器) + 批量导出(复选框多选)、本地化资源持久缓存、导出后自动定位、HTML 导出位置设置、README 均已完成并验证。功能代码与 README 在本地提交 `4e85292`、`e71dc10`、`f302ae1`(均尚未 push);当前工作区在本文档同步后应保持干净。下一步:License、社区发布准备,升 2.2.0 并 push/tag。发布前遵守第 7 节约束并复核 CDN 常量与 `package.json`/markmap 内置版本(d3@7、markmap 0.18.12、katex 0.16.18、highlight.js 11.11.1)。
