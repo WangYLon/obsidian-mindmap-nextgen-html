@@ -12,10 +12,10 @@ body fonts, an export toolbar, and a configurable export folder.
 [![Release workflow](https://img.shields.io/github/actions/workflow/status/WangYLon/obsidian-mindmap-nextgen-html/release.yml?logo=github&style=for-the-badge)](https://github.com/WangYLon/obsidian-mindmap-nextgen-html/actions)
 [![Latest release](https://img.shields.io/github/v/release/WangYLon/obsidian-mindmap-nextgen-html?style=for-the-badge&sort=semver)](https://github.com/WangYLon/obsidian-mindmap-nextgen-html/releases)
 
-> **Version status:** the latest published release is `v2.1.0`. The current `main`
-> branch also contains the next set of HTML export improvements (toolbar, offline
-> asset cache, custom body font, export location, export pickers, batch export,
-> print layout, and more), which are intended for the next release.
+> **Version status:** the latest published release is `v2.2.0`, which includes the
+> HTML export improvements described in this document (toolbar, offline asset cache,
+> custom body font, export location, export pickers, batch export, print layout,
+> and more).
 
 ## Table of contents
 

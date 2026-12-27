@@ -11,9 +11,8 @@
 [![Release workflow](https://img.shields.io/github/actions/workflow/status/WangYLon/obsidian-mindmap-nextgen-html/release.yml?logo=github&style=for-the-badge)](https://github.com/WangYLon/obsidian-mindmap-nextgen-html/actions)
 [![Latest release](https://img.shields.io/github/v/release/WangYLon/obsidian-mindmap-nextgen-html?style=for-the-badge&sort=semver)](https://github.com/WangYLon/obsidian-mindmap-nextgen-html/releases)
 
-> **版本状态：** 最新已发布版本为 `v2.1.0`。当前 `main` 分支还包含下一批 HTML 导出改进
-> （工具栏、离线资源缓存、自定义正文字体、导出位置、导出选择器、批量导出、打印布局等），
-> 这些改动计划在下一个版本中发布。
+> **版本状态：** 最新已发布版本为 `v2.2.0`，包含本文档描述的 HTML 导出改进
+> （工具栏、离线资源缓存、自定义正文字体、导出位置、导出选择器、批量导出、打印布局等）。
 
 ## 目录
 
