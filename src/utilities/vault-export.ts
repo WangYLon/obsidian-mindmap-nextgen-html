@@ -5,7 +5,11 @@ import { globalSettings } from 'src/settings/filesystem'
 export const DEFAULT_HTML_EXPORT_FOLDER = 'mindmap-html'
 
 export function getHtmlExportFolder(): string {
-  return normalizePath(globalSettings.htmlExportFolder?.trim() || DEFAULT_HTML_EXPORT_FOLDER)
+  const raw = globalSettings.htmlExportFolder?.trim() || DEFAULT_HTML_EXPORT_FOLDER
+  if (/^\/+$/.test(raw)) return '/'
+  const normalized = normalizePath(raw)
+  if (normalized.split('/').includes('..')) return DEFAULT_HTML_EXPORT_FOLDER
+  return normalized || DEFAULT_HTML_EXPORT_FOLDER
 }
 
 export async function ensureVaultFolder(folder: string): Promise<void> {
