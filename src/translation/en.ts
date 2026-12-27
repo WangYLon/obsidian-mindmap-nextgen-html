@@ -55,15 +55,13 @@ export default {
   },
   batchExportModal: {
     title: 'Batch export mindmaps',
-    description: 'Choose any of the {count} notes tagged #mindmap to export as HTML files into this vault folder:',
+    description: 'Choose any of the {count} notes tagged #mindmap to export as HTML into {folder}:',
     search: 'Filter',
     searchPlaceholder: 'Type to filter notes',
     selected: '{count} selected',
     selectAll: 'Select all',
     clearSelection: 'Clear',
     noMatches: 'No matching notes',
-    folder: 'Destination folder',
-    folderPlaceholder: 'Example: mindmap-html',
     export: 'Export',
     cancel: 'Cancel',
   },
@@ -81,6 +79,10 @@ export default {
   fontPicker: {
     placeholder: 'Select a font file from your vault',
     emptyState: 'No supported font files found in this vault',
+  },
+  folderPicker: {
+    placeholder: 'Select a folder',
+    emptyState: 'No folders found',
   },
   settings: {
     explanations: {
@@ -180,6 +182,12 @@ export default {
       htmlExportLocalize: {
         name: 'Localize resources (offline)',
         description: 'Download d3, markmap, KaTeX and highlight.js at export time and embed them into the HTML, so the exported file works without internet. Exporting requires a network connection.',
+      },
+      htmlExportFolder: {
+        name: 'HTML export location',
+        description: 'Vault folder where all HTML exports (single and batch) are saved. The folder is created if it does not exist. Leave empty to use "mindmap-html".',
+        placeholder: 'Example: mindmap-html',
+        choose: 'Choose folder',
       },
       htmlExportCustomFont: {
         name: 'Custom body font',

@@ -2,7 +2,10 @@ import { Notice, TFile, normalizePath } from 'obsidian'
 
 import { globalSettings } from 'src/settings/filesystem'
 import type { HtmlExportTheme } from 'src/settings/filesystem'
+import { plugin } from 'src/core/main'
 import { strings } from 'src/translation'
+import { revealVaultPath } from 'src/utilities/file-reveal'
+import { getHtmlExportFolder, writeHtmlToVault } from 'src/utilities/vault-export'
 
 
 export interface ExportHtmlData {
@@ -108,12 +111,66 @@ async function loadLocalizedAssets(): Promise<LocalizedAssets> {
   }
 }
 
-// Keep the downloaded bundles for the rest of the session: batch export would
-// otherwise re-download every asset once per exported file.
+const LOCALIZED_ASSETS_CACHE_FORMAT = 1
+const LOCALIZED_ASSETS_CACHE_SIGNATURE = [
+  LOCALIZED_ASSETS_CACHE_FORMAT,
+  D3_CDN,
+  MARKMAP_VIEW_CDN,
+  MARKMAP_LIB_CDN,
+  KATEX_VERSION,
+  HIGHLIGHT_VERSION,
+].join('|')
+
+interface LocalizedAssetsCache {
+  signature: string
+  assets: LocalizedAssets
+}
+
+function localizedAssetsCachePath() {
+  const pluginDir = plugin.manifest.dir ?? `${app.vault.configDir}/plugins/${plugin.manifest.id}`
+  return normalizePath(`${pluginDir}/html-export-assets.cache.json`)
+}
+
+async function readLocalizedAssetsCache(): Promise<LocalizedAssets | null> {
+  try {
+    const path = localizedAssetsCachePath()
+    if (!(await app.vault.adapter.exists(path))) return null
+    const parsed = JSON.parse(await app.vault.adapter.read(path)) as Partial<LocalizedAssetsCache>
+    if (!parsed || parsed.signature !== LOCALIZED_ASSETS_CACHE_SIGNATURE || !parsed.assets) return null
+    const keys: (keyof LocalizedAssets)[] = [
+      'katexCss', 'katexJs', 'hljsCss', 'hljsJs', 'd3Js', 'markmapViewJs', 'markmapLibJs',
+    ]
+    for (const key of keys) {
+      if (typeof parsed.assets[key] !== 'string' || !parsed.assets[key]) return null
+    }
+    return parsed.assets
+  } catch (error) {
+    console.warn('[mmng-export] failed to read localized asset cache:', error)
+    return null
+  }
+}
+
+async function writeLocalizedAssetsCache(assets: LocalizedAssets): Promise<void> {
+  try {
+    const payload: LocalizedAssetsCache = { signature: LOCALIZED_ASSETS_CACHE_SIGNATURE, assets }
+    await app.vault.adapter.write(localizedAssetsCachePath(), JSON.stringify(payload))
+  } catch (error) {
+    console.warn('[mmng-export] failed to write localized asset cache:', error)
+  }
+}
+
+// Download once, then keep the bundles both in memory and in the plugin
+// folder (keyed by asset versions) so later exports work offline.
 let localizedAssetsPromise: Promise<LocalizedAssets> | null = null
 function getLocalizedAssets(): Promise<LocalizedAssets> {
   if (!localizedAssetsPromise) {
-    localizedAssetsPromise = loadLocalizedAssets().catch(error => {
+    localizedAssetsPromise = (async () => {
+      const cached = await readLocalizedAssetsCache()
+      if (cached) return cached
+      const assets = await loadLocalizedAssets()
+      await writeLocalizedAssetsCache(assets)
+      return assets
+    })().catch(error => {
       localizedAssetsPromise = null
       throw error
     })
@@ -159,7 +216,13 @@ export async function renderHtmlForExport({ markdown, sourcePath, title, titleAs
 
 export async function downloadHtml(data: ExportHtmlData) {
   const html = await renderHtmlForExport(data)
-  downloadBlob(new Blob([html], { type: 'text/html' }), `${data.filename}.html`)
+  try {
+    const path = await writeHtmlToVault(getHtmlExportFolder(), `${data.filename}.html`, html)
+    revealVaultPath(path)
+  } catch (error) {
+    console.error('[mmng-export] failed to write export file:', error)
+    new Notice(strings.notices.exportAllFailed.replace('{error}', String(error)))
+  }
 }
 
 export interface ExportEmbed {
@@ -962,12 +1025,3 @@ const escapeHtml = (s: string) =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}

@@ -1,4 +1,4 @@
-import { ButtonComponent, Modal, Notice, Setting, TFile, normalizePath } from 'obsidian'
+import { ButtonComponent, Modal, Notice, Setting, TFile } from 'obsidian'
 
 import { globalSettings } from 'src/settings/filesystem'
 import { splitMarkdown } from 'src/rendering/renderer-common'
@@ -6,8 +6,8 @@ import { downloadHtml, renderHtmlForExport } from 'src/rendering/screenshot'
 import { strings } from 'src/translation'
 import { getMindmapFiles, fuzzyMatch } from 'src/views/mindmap-tag'
 import { MindmapSuggestModal } from 'src/views/mindmap-suggest'
-
-const DEFAULT_EXPORT_FOLDER = 'mindmap-html'
+import { revealVaultPath } from 'src/utilities/file-reveal'
+import { ensureVaultFolder, getHtmlExportFolder, writeHtmlToVault } from 'src/utilities/vault-export'
 
 async function buildExportData(file: TFile) {
   const markdown = await app.vault.cachedRead(file)
@@ -51,23 +51,14 @@ export function exportAllMindmapsAsHtml() {
   new BatchExportModal(files).open()
 }
 
-async function ensureFolder(folder: string) {
-  let current = ''
-  for (const part of folder.split('/')) {
-    if (!part) continue
-    current = current ? `${current}/${part}` : part
-    if (!app.vault.getAbstractFileByPath(current))
-      await app.vault.createFolder(current)
-  }
-}
-
-async function exportMindmapFiles(files: TFile[], folderInput: string) {
-  const folder = normalizePath(folderInput.trim() || DEFAULT_EXPORT_FOLDER)
+async function exportMindmapFiles(files: TFile[]) {
+  const folder = getHtmlExportFolder()
   try {
-    await ensureFolder(folder)
+    await ensureVaultFolder(folder)
     const usedNames = new Map<string, number>()
     let exported = 0
     let failed = 0
+    let firstExportedPath: string | null = null
     for (const file of files) {
       try {
         const html = await renderHtmlForExport(await buildExportData(file))
@@ -75,16 +66,15 @@ async function exportMindmapFiles(files: TFile[], folderInput: string) {
         const count = (usedNames.get(key) ?? 0) + 1
         usedNames.set(key, count)
         const name = count === 1 ? file.basename : `${file.basename}-${count}`
-        const path = normalizePath(`${folder}/${name}.html`)
-        const existing = app.vault.getAbstractFileByPath(path)
-        if (existing instanceof TFile) await app.vault.modify(existing, html)
-        else await app.vault.create(path, html)
+        const path = await writeHtmlToVault(folder, `${name}.html`, html)
         exported++
+        if (!firstExportedPath) firstExportedPath = path
       } catch (error) {
         failed++
         console.error('[mmng-export] failed to export', file.path, error)
       }
     }
+    if (firstExportedPath) revealVaultPath(firstExportedPath)
     if (failed > 0) {
       new Notice(strings.notices.exportAllPartial
         .replace('{count}', String(exported))
@@ -102,7 +92,6 @@ async function exportMindmapFiles(files: TFile[], folderInput: string) {
 }
 
 class BatchExportModal extends Modal {
-  private folder = DEFAULT_EXPORT_FOLDER
   private selected = new Set<string>()
   private query = ''
   private listEl!: HTMLElement
@@ -115,9 +104,12 @@ class BatchExportModal extends Modal {
 
   onOpen() {
     const { contentEl } = this
+    const folder = getHtmlExportFolder()
     contentEl.createEl('h2', { text: strings.batchExportModal.title })
     contentEl.createEl('p', {
-      text: strings.batchExportModal.description.replace('{count}', String(this.files.length)),
+      text: strings.batchExportModal.description
+        .replace('{count}', String(this.files.length))
+        .replace('{folder}', folder),
     })
     new Setting(contentEl)
       .setName(strings.batchExportModal.search)
@@ -144,13 +136,6 @@ class BatchExportModal extends Modal {
         this.renderList()
       })
 
-    new Setting(contentEl)
-      .setName(strings.batchExportModal.folder)
-      .addText(text => text
-        .setPlaceholder(strings.batchExportModal.folderPlaceholder)
-        .setValue(this.folder)
-        .onChange(value => { this.folder = value }))
-
     const buttonRow = contentEl.createDiv({ cls: 'modal-button-container' })
     new ButtonComponent(buttonRow)
       .setButtonText(strings.batchExportModal.cancel)
@@ -162,7 +147,7 @@ class BatchExportModal extends Modal {
         const files = this.files.filter(file => this.selected.has(file.path))
         if (!files.length) return
         this.close()
-        void exportMindmapFiles(files, this.folder)
+        void exportMindmapFiles(files)
       })
 
     this.renderList()

@@ -48,15 +48,13 @@ export default {
   },
   batchExportModal: {
     title: '批量导出思维导图',
-    description: '从 {count} 篇带 #mindmap 标签的笔记中选择要导出的笔记，保存到以下仓库文件夹：',
+    description: '从 {count} 篇带 #mindmap 标签的笔记中选择要导出的笔记，保存到 {folder}：',
     search: '筛选',
     searchPlaceholder: '输入以筛选笔记',
     selected: '已选 {count} 项',
     selectAll: '全选',
     clearSelection: '清空',
     noMatches: '没有匹配的笔记',
-    folder: '目标文件夹',
-    folderPlaceholder: '示例：mindmap-html',
     export: '导出',
     cancel: '取消',
   },
@@ -74,6 +72,10 @@ export default {
   fontPicker: {
     placeholder: '选择库中的字体文件',
     emptyState: '库中没有找到支持的字体文件',
+  },
+  folderPicker: {
+    placeholder: '选择文件夹',
+    emptyState: '没有找到文件夹',
   },
   settings: {
     explanations: {
@@ -173,6 +175,12 @@ export default {
       htmlExportLocalize: {
         name: '本地化资源（离线可用）',
         description: '导出时下载 d3、markmap、KaTeX 与 highlight.js 并内嵌到 HTML 中，生成的页面断网也能打开；导出时需要联网。',
+      },
+      htmlExportFolder: {
+        name: 'HTML 导出位置',
+        description: '所有 HTML 导出（单个和批量）保存到的仓库文件夹；不存在时会自动创建。留空则使用 "mindmap-html"。',
+        placeholder: '示例：mindmap-html',
+        choose: '选择文件夹',
       },
       htmlExportCustomFont: {
         name: '自定义正文字体',

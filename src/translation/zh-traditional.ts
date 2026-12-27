@@ -48,15 +48,13 @@ export default {
   },
   batchExportModal: {
     title: '批次匯出思維導圖',
-    description: '從 {count} 篇帶 #mindmap 標籤的筆記中選擇要匯出的筆記，儲存到以下倉庫資料夾：',
+    description: '從 {count} 篇帶 #mindmap 標籤的筆記中選擇要匯出的筆記，儲存到 {folder}：',
     search: '篩選',
     searchPlaceholder: '輸入以篩選筆記',
     selected: '已選 {count} 項',
     selectAll: '全選',
     clearSelection: '清空',
     noMatches: '沒有匹配的筆記',
-    folder: '目標資料夾',
-    folderPlaceholder: '範例：mindmap-html',
     export: '匯出',
     cancel: '取消',
   },
@@ -74,6 +72,10 @@ export default {
   fontPicker: {
     placeholder: '選擇庫中的字體檔案',
     emptyState: '庫中沒有找到支援的字體檔案',
+  },
+  folderPicker: {
+    placeholder: '選擇資料夾',
+    emptyState: '沒有找到資料夾',
   },
   settings: {
     explanations: {
@@ -173,6 +175,12 @@ export default {
       htmlExportLocalize: {
         name: '本地化資源（離線可用）',
         description: '匯出時下載 d3、markmap、KaTeX 與 highlight.js 並內嵌到 HTML 中，產生的頁面斷網也能開啟；匯出時需要連網。',
+      },
+      htmlExportFolder: {
+        name: 'HTML 匯出位置',
+        description: '所有 HTML 匯出（單個和批次）儲存到的倉庫資料夾；不存在時會自動建立。留空則使用 "mindmap-html"。',
+        placeholder: '範例：mindmap-html',
+        choose: '選擇資料夾',
       },
       htmlExportCustomFont: {
         name: '自訂正文字體',

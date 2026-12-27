@@ -34,6 +34,7 @@ export const defaultSettings: v2['settings'] = {
   htmlImageWidth: 300,
   htmlExportTheme: 'light',
   htmlExportLocalize: false,
+  htmlExportFolder: 'mindmap-html',
   htmlExportCustomFontEnabled: false,
   htmlExportCustomFontFile: '',
   titleAsRootNode: true,
@@ -63,6 +64,7 @@ type SettingsV2 = {
   htmlImageWidth: number
   htmlExportTheme: HtmlExportTheme
   htmlExportLocalize: boolean
+  htmlExportFolder: string
   htmlExportCustomFontEnabled: boolean
   htmlExportCustomFontFile: string
 
@@ -91,6 +93,7 @@ type OmitFromFileSettings =
 | 'htmlImageWidth'
 | 'htmlExportTheme'
 | 'htmlExportLocalize'
+| 'htmlExportFolder'
 | 'htmlExportCustomFontEnabled'
 | 'htmlExportCustomFontFile'
 

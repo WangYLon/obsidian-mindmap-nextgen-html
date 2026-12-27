@@ -1,6 +1,7 @@
-import { Setting } from 'obsidian'
+import { Setting, TextComponent } from 'obsidian'
 import { CodeBlockSettings, Coloring, FileSettings, globalSettings, GlobalSettings } from 'src/settings/filesystem'
 import { VaultFontSuggestModal } from 'src/rendering/custom-font-picker'
+import { VaultFolderSuggestModal } from 'src/views/vault-folder-suggest'
 import { Heading, HtmlComponent, fragment } from './various'
 import { SettingComponent, dropdown, numberText, text } from './SettingComponent'
 import { strings } from 'src/translation'
@@ -214,6 +215,29 @@ const HtmlImageWidth = SettingComponent({
 
 // -- SectionHtmlExport -- //
 
+const HtmlExportFolder = (settings: Pick<GlobalSettings, 'htmlExportFolder'>) => {
+  let textComponent: TextComponent | null = null
+  const setting = new Setting(createFragment())
+    .setName(strings.settings.settings.htmlExportFolder.name)
+    .setDesc(strings.settings.settings.htmlExportFolder.description)
+    .addText(text => {
+      textComponent = text
+      text
+        .setPlaceholder(strings.settings.settings.htmlExportFolder.placeholder)
+        .setValue(settings.htmlExportFolder)
+        .onChange(value => { settings.htmlExportFolder = value })
+    })
+    .addButton(button => button
+      .setButtonText(strings.settings.settings.htmlExportFolder.choose)
+      .onClick(() => {
+        new VaultFolderSuggestModal(folder => {
+          settings.htmlExportFolder = folder.path
+          textComponent?.setValue(folder.path)
+        }).open()
+      }))
+  return HtmlComponent(setting.settingEl)
+}
+
 const SectionHtmlExportHeading = Heading(
   strings.settings.sectionHeadings.htmlExport.heading,
   strings.settings.sectionHeadings.htmlExport.subHeading,
@@ -353,6 +377,7 @@ const GlobalPage = () => fragment([
   ]),
   fragment([
     SectionHtmlExportHeading(),
+    HtmlExportFolder(globalSettings),
     HtmlImageWidth.global(),
     HtmlExportThemeSetting.global(),
     HtmlExportLocalize.global(),
