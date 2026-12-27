@@ -1,5 +1,7 @@
 # Mindmap NextGen (HTML Export)
 
+English | [简体中文](README-zh.md)
+
 Obsidian plugin to view your notes as mindmaps using [Markmap](https://markmap.js.org/).
 
 This repository is a fork of [verocloud/obsidian-mindmap-nextgen](https://github.com/verocloud/obsidian-mindmap-nextgen).
@@ -220,7 +222,7 @@ All export paths use that folder:
 | Tab menu → Export as HTML | `<folder>/<note basename>.html` |
 | Command palette → Export mindmap as HTML | `<folder>/<note basename>.html` |
 | Batch export | `<folder>/<note basename>.html`, with `-2`, `-3` within a batch |
-| Inline HTML export helpers | same central writer |
+| Plugin-internal export helpers | same central writer |
 
 On desktop, after a single export the plugin calls Electron's
 `shell.showItemInFolder` for the written file. After a batch export it reveals the

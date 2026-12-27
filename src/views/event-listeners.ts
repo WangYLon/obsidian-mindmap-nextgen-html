@@ -108,12 +108,14 @@ Callbag.subscribe(commandOpenByTag, () => {
 
 Callbag.subscribe(commandExportHtml, () => {
   import('src/export/export-commands').then(({ exportMindmapAsHtml }) =>
-    exportMindmapAsHtml())
+    exportMindmapAsHtml()).catch(error =>
+    console.error('[mmng-export] failed to load export module:', error))
 })
 
 Callbag.subscribe(commandExportAllHtml, () => {
   import('src/export/export-commands').then(({ exportAllMindmapsAsHtml }) =>
-    exportAllMindmapsAsHtml())
+    exportAllMindmapsAsHtml()).catch(error =>
+    console.error('[mmng-export] failed to load export module:', error))
 })
 
 Callbag.subscribe(fileChanged, ({ editor, info: { file } }) => {

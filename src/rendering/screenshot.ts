@@ -215,8 +215,8 @@ export async function renderHtmlForExport({ markdown, sourcePath, title, titleAs
 }
 
 export async function downloadHtml(data: ExportHtmlData) {
-  const html = await renderHtmlForExport(data)
   try {
+    const html = await renderHtmlForExport(data)
     const path = await writeHtmlToVault(getHtmlExportFolder(), `${data.filename}.html`, html)
     revealVaultPath(path)
   } catch (error) {
