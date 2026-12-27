@@ -12,9 +12,9 @@
 
 1. **HTML 导出**:右键导图 Tab → "Export as HTML",生成独立、交互式(可折叠/缩放)的 HTML,内容与 Obsidian 内渲染一致(公式、嵌入块、图片、字体、callout 样式)。
 2. **`Open mindmap` 命令**:命令面板直接选择带 `#mindmap` 标签的笔记打开固定式导图(无需先打开笔记),输入时模糊搜索全部笔记,无标签时确认后强行打开。
-3. **可发布**:fork 到个人仓库并按 Obsidian 插件规范发布(已完成 v2.1.0 发布)。
+3. **可发布**:fork 到个人仓库并按 Obsidian 插件规范发布(已完成 v2.2.0 发布)。
 
-**当前已发布 v2.1.0;第 6 节的暗色主题、离线本地化、HTML 导出设置项重组,以及工具栏、导出命令/批量导出、字体、打印、资源缓存、导出位置与自动定位均已在本地实现并提交(见第 9 节),尚未发版。**
+**当前已发布 v2.2.0,包含第 6 节的暗色主题、离线本地化、HTML 导出设置项重组,以及工具栏、导出命令/批量导出、字体、打印、资源缓存、导出位置与自动定位等全部功能。**
 
 ---
 
@@ -100,7 +100,7 @@
 
 ## 3. 当前状态
 
-**代码(分支 `main`,最新代码提交 `862a8e7` 已本地提交、尚未 push;`539de13` 为代码复查/README-zh 提交,更早本地提交见第 9 节;`cce8d94` 及之前已 push 到 origin `WangYLon/obsidian-mindmap-nextgen-html`,tag `v2.1.0`;本文档的最终同步提交在 `862a8e7` 之后):**
+**代码(分支 `main`,tag `v2.2.0` 指向 release commit `68c4b49`;`cce8d94` 之后的所有本地提交已 push 到 origin `WangYLon/obsidian-mindmap-nextgen-html`,本文档的最终同步提交在 tag 之后;Git 记录见第 9 节):**
 
 - ✅ HTML 导出(菜单:Export as HTML;菜单项只剩这一项导出)
   - markdown 预处理:`preprocessMarkdown`(图片 base64 + 宽度、嵌入块 → `<mmng-embed data-index>` + embeds 数组、`bulletifyBareEmbeds`、普通 wikilink → a)
@@ -111,15 +111,15 @@
   - 导出模块懒加载:`renderer-tab` 里 `await import('src/rendering/screenshot')`
 - ✅ `Open mindmap` 命令(`mindmapnextgen:open-by-tag`):`MindmapSuggestModal` + `ConfirmOpenMindmapModal`(`src/views/mindmap-suggest.ts`),翻译三语言,普通标签页打开(`leafManager.new(file, true)`)
 - ✅ 发布流程:`.github/workflows/release.yml` → `softprops/action-gh-release@v2`,`permissions: contents: write`,`pnpm install --no-frozen-lockfile`,上传 zip + 三件套
-- ✅ 版本文件:`manifest.json` id=`obsidian-mindmap-nextgen-html`, name=`Mindmap NextGen (HTML Export)`, version=`2.1.0`;`versions.json` 含 `"2.1.0": "1.0.0"`
-- ✅ v2.1.0 Release 已由 Actions 成功创建(assets:zip / main.js / manifest.json / styles.css)
+- ✅ 版本文件:`manifest.json` id=`obsidian-mindmap-nextgen-html`, name=`Mindmap NextGen (HTML Export)`, version=`2.2.0`;`versions.json` 含 `"2.2.0": "1.0.0"`
+- ✅ v2.2.0 Release 已由 Actions 成功创建(assets:zip / main.js / manifest.json / styles.css;Actions run `52078596642`,release 页 https://github.com/WangYLon/obsidian-mindmap-nextgen-html/releases/tag/v2.2.0)
 - ✅ 验证脚本:`test-embed-e2e.mjs`(mock Obsidian 的预处理+块提取+markmap 转换全链)、`test-preprocess.mjs`(纯函数);`test-export.mjs` 是旧 PNG/SVG 方案(纯 SVG/iframe)的验证脚本,已过时但仍存在;`pnpm test`(vitest)当前有 1 个既有失败(`parse-internal-links.test.ts` 中带空格的 Markdown 链接),与导出无关
 - ✅ README 已重写为完整文档:功能、安装、命令、HTML 导出细节(位置/定位/工具栏/主题/字体/离线缓存/嵌入块/打印/限制)、设置、开发架构与发布流程、已知测试状态;并新增 `README-zh.md` 中文对应版本,两份文档顶部互相链接
-- ✅ HTML 导出亮暗主题(未发布):`htmlExportTheme: 'light' | 'dark' | 'auto'`,默认 `light`;导出时按目标主题读取 Obsidian 主题变量(`--background-primary`、`--text-normal`、`--code-background` 等)生成 `--mmng-*` / `--markmap-*` 配色,并提取该主题下的 callout 样式;嵌入块的 pre/code/table/callout 回退样式改用主题变量
+- ✅ HTML 导出亮暗主题:`htmlExportTheme: 'light' | 'dark' | 'auto'`,默认 `light`;导出时按目标主题读取 Obsidian 主题变量(`--background-primary`、`--text-normal`、`--code-background` 等)生成 `--mmng-*` / `--markmap-*` 配色,并提取该主题下的 callout 样式;嵌入块的 pre/code/table/callout 回退样式改用主题变量
 - ✅ 设置项:新增"HTML 导出"小节(`SectionHtmlExportHeading`),`htmlImageWidth` 从"截图"小节移入,并新增 HTML 导出主题下拉;三语言文案已补
 - ✅ 修复:导出页禁用文字选中(拖动画布直接平移);图片改为 `<span><img></span>` 包裹,修复图片项下的嵌套列表被合并成一个节点的问题;`test-embed-e2e.mjs` 增加对应回归断言
 - ✅ 修复:嵌入块内 `ad-<type>` admonition 围栏改为逐行解析(允许围栏行尾空格、缩进、更长围栏),带 `title:` 与表格的 ad-note 现在能正常渲染为 callout + 表格;`buildEmbed` 的围栏探测也允许行首空白
-- ✅ HTML 导出本地化(未发布):`htmlExportLocalize: boolean`,默认 `false`;开启后导出时 fetch 并内联 `d3@7`、`markmap-view@0.18.12`、`markmap-lib@0.18.12`、`katex@0.16.18`(css + js + woff2 字体内嵌)与 `highlight.js@11.11.1`(js+css);本地化时跳过运行时 `getUsedAssets`;fetch 失败 `Notice` 提示并回退 CDN
+- ✅ HTML 导出本地化:`htmlExportLocalize: boolean`,默认 `false`;开启后导出时 fetch 并内联 `d3@7`、`markmap-view@0.18.12`、`markmap-lib@0.18.12`、`katex@0.16.18`(css + js + woff2 字体内嵌)与 `highlight.js@11.11.1`(js+css);本地化时跳过运行时 `getUsedAssets`;fetch 失败 `Notice` 提示并回退 CDN
 - ✅ 设置项:HTML 导出主题 + 本地化开关均在"HTML 导出"小节;三语言文案与 notice 已补
 - ✅ 清理失效截图设置:移除 `screenshotBgColor`/`screenshotBgStyle`/`screenshotTextColor`/`screenshotTextColorEnabled` 及其设置 UI、翻译、README 引用
 - ✅ 导出 HTML 工具栏:适应窗口 / 全部展开 / 全部折叠 / 全屏(可切换文案)/ 打印,三语言标签
@@ -131,7 +131,7 @@
 - ✅ 打印适配:打印前临时用覆盖全部内容的 viewBox 替换缩放 transform,打印后恢复;工具栏打印按钮与 Ctrl+P 均生效
 - ✅ 代码复查修正:单文件导出将渲染与写入统一包进 try/catch(右键菜单导出也能看到错误通知);两个导出命令的动态 import 增加 catch;`htmlExportFolder` 含 `..` 时回退默认,避免写出仓库;README / README-zh 顶部互链,并校验中文版目录锚点
 
-**工作区**:代码与 README 改动已在 `539de13`、`862a8e7`;本文档同步后工作区干净;`GITHUB-ACTIONS-NOTES.md` 已移出工作区(以 `git status` 为准)。
+**工作区**:代码与 README 已全部 push;本文档同步后工作区干净;`GITHUB-ACTIONS-NOTES.md` 已移出工作区(以 `git status` 为准)。
 
 ---
 
@@ -146,17 +146,17 @@
 | 5 | README 完善(补 Open mindmap 命令、导出截图、安装/发布说明) | 已完成(英文 + 中文) | `README.md` 与 `README-zh.md` 已覆盖全部功能与开发流程 |
 | 6 | LICENSE 文件(仓库无 LICENSE) | 待确认 | 用户确认原项目许可;社区发布需要 |
 | 7 | 提交 Obsidian 社区插件库(PR 到 obsidianmd/obsidian-releases) | 待做 | 5、6 完成 + 满足社区规范 |
-| 8 | 版本 2.2.0(下一次发布) | 待做 | 新功能完成;改 manifest/versions + tag |
+| 8 | 版本 2.2.0(下一次发布) | 已完成并已发布 | manifest/versions 已升 2.2.0;tag v2.2.0;Actions Release 成功 |
 
 ---
 
 ## 5. 下一步建议
 
 1. 主题、本地化、设置项重组、工具栏、导出命令/批量导出、字体 fallback/自定义字体、打印适配、导出位置/自动定位、资源持久缓存与 README 均已完成并验证;接下来补 LICENSE、准备社区发布。
-2. **实现顺序**:LICENSE 与社区发布准备 → push 全部本地提交 → 版本 2.2.0。
+2. **实现顺序**:已完成 v2.2.0 push/tag/Release;下一步补 LICENSE、准备提交 Obsidian 社区插件库。
 3. 每次改导出模板后,注意"关键约束"里的转义规则,防止再次出现 `Invalid or unexpected token`。
 4. 验证时至少覆盖:嵌套列表(同级排除)、ad-note callout、图片宽度、公式、暗色下的嵌入块可读性、离线打开(断网)渲染。
-5. 发布:改 `manifest.json`/`versions.json` → `pnpm run build` → `git tag v2.2.0 && git push origin v2.2.0`(Actions 自动发 Release)。
+5. 后续发布:改 `manifest.json`/`versions.json` → `pnpm run build` → `git tag vX.Y.Z && git push origin vX.Y.Z`(Actions 自动发 Release)。
 
 ---
 
@@ -270,7 +270,7 @@
 | `src/settings/filesystem.ts` | 全局设置默认值/类型(`htmlImageWidth` 等) |
 | `src/settings/components/pages.ts` | 设置面板("HTML 导出"小节:导出位置、图片宽度、主题、本地化开关、自定义正文字体;原"截图"小节已删除) |
 | `src/translation/{en,zh-simplified,zh-traditional}.ts` | 三语言文案(`menu.export.html`、`commands.openMindmap`、`mindmapModal` 等) |
-| `manifest.json` / `versions.json` | 插件标识与版本(当前 2.1.0,下次发版升 2.2.0) |
+| `manifest.json` / `versions.json` | 插件标识与版本(当前 2.2.0) |
 | `.github/workflows/release.yml` | 自动发布(tag 触发) |
 | `webpack.config.js` / `pnpm-workspace.yaml` | 构建/pnpm 11 配置 |
 | `test-embed-e2e.mjs` / `test-preprocess.mjs` | 回归测试(mock Obsidian) |
@@ -285,7 +285,7 @@ pnpm install                          # 需 pnpm-workspace.yaml(pnpm 11)
 pnpm run build                        # webpack --mode production → main.js
 node test-embed-e2e.mjs               # 预处理/块提取/markmap 转换全链回归
 node test-preprocess.mjs              # 纯函数回归
-git tag v2.2.0 && git push origin v2.2.0   # 触发 Actions 发布
+git tag v2.3.0 && git push origin v2.3.0   # 触发 Actions 发布(示例)
 # 本沙箱环境 SSH 需绕过: GIT_SSH_COMMAND="ssh -F /dev/null" git push ...
 ```
 
@@ -302,7 +302,7 @@ git tag v2.2.0 && git push origin v2.2.0   # 触发 Actions 发布
 
 ## 9. Git 记录(本次开发相关 commit;更早为原项目 400+ 历史)
 
-> 起点:`724172b pause for export feature`;`4e85292`、`e71dc10`、`f302ae1`、`23a9be7`、`539de13`、`862a8e7` 为本地提交(尚未 push);`cce8d94` 及之前已 push;tag `v2.1.0`。
+> 起点:`724172b pause for export feature`;`4e85292`、`e71dc10`、`f302ae1`、`23a9be7`、`539de13`、`22de81e`、`862a8e7`、`8dc642f`、`68c4b49` 已全部 push;tag `v2.2.0` 指向 `68c4b49`。
 > `87750f7` 被 tag `v2.0.0`。
 
 | commit | 主要涉及 |
@@ -328,10 +328,13 @@ git tag v2.2.0 && git push origin v2.2.0   # 触发 Actions 发布
 | `f302ae1` Add export folder setting, reveal in file manager, and asset cache | `htmlExportFolder` 设置与文件夹选择器、仓库文件夹写入、导出后定位、本地化资源持久缓存、README 重写 |
 | `23a9be7` Update handover notes for export location and documentation | 交接文档同步 |
 | `539de13` Harden export error handling and add Chinese README | `downloadHtml` 渲染/写入统一捕获、导出命令动态 import 捕获、新增 `README-zh.md`、中英文 README 互链 |
+| `22de81e` Sync handover notes after final review | 交接文档同步 |
 | `862a8e7` Harden HTML export folder path | 导出位置根路径处理、含 `..` 的越界路径回退默认 |
+| `8dc642f` Update handover notes after final review pass | 交接文档同步 |
+| `68c4b49` Release 2.2.0: bump manifest and update version docs | manifest/versions 升 2.2.0;README/README-zh 版本状态更新;tag v2.2.0 |
 
 ---
 
 ## 10. 给下一轮模型的启动提示
 
-主题/本地化/设置项重组、工具栏、字体 fallback + 自定义字体选择器、打印整页适配、导出命令(复用笔记选择器) + 批量导出(复选框多选)、本地化资源持久缓存、导出后自动定位、HTML 导出位置设置、README(英文+中文)均已完成并验证。功能代码与 README 在本地提交 `4e85292`、`e71dc10`、`f302ae1`、`23a9be7`、`539de13`、`862a8e7`(均尚未 push);当前工作区在本文档同步后应保持干净。下一步:License、社区发布准备,升 2.2.0 并 push/tag。发布前遵守第 7 节约束并复核 CDN 常量与 `package.json`/markmap 内置版本(d3@7、markmap 0.18.12、katex 0.16.18、highlight.js 11.11.1)。
+主题/本地化/设置项重组、工具栏、字体 fallback + 自定义字体选择器、打印整页适配、导出命令(复用笔记选择器) + 批量导出(复选框多选)、本地化资源持久缓存、导出后自动定位、HTML 导出位置设置、README(英文+中文)均已完成并验证,并已发布 v2.2.0(commit 已在 tag 之前 push,Release Actions 成功)。下一步:License、准备社区插件提交。发布前遵守第 7 节约束并复核 CDN 常量与 `package.json`/markmap 内置版本(d3@7、markmap 0.18.12、katex 0.16.18、highlight.js 11.11.1)。

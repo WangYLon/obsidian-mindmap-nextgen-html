@@ -576,8 +576,8 @@ pnpm run build
 4. 创建并推送 tag，例如：
 
 ```bash
-git tag v2.2.0
-git push origin v2.2.0
+git tag v2.3.0
+git push origin v2.3.0
 ```
 
 工作流会构建插件、创建 zip，并把 `main.js`、`manifest.json` 和 `styles.css` 附加到 GitHub

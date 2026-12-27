@@ -638,8 +638,8 @@ tag. Before tagging:
 4. Create and push a tag, for example:
 
 ```bash
-git tag v2.2.0
-git push origin v2.2.0
+git tag v2.3.0
+git push origin v2.3.0
 ```
 
 The workflow builds the plugin, creates a zip, and attaches `main.js`,
