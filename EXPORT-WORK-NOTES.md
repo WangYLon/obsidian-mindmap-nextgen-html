@@ -100,7 +100,7 @@
 
 ## 3. 当前状态
 
-**代码(分支 `main`,最新代码/README 提交 `539de13` 已本地提交、尚未 push;`23a9be7` 及之前为更早的本地提交,`cce8d94` 及之前已 push 到 origin `WangYLon/obsidian-mindmap-nextgen-html`,tag `v2.1.0`;本文档的最终同步提交在 `539de13` 之后):**
+**代码(分支 `main`,最新代码提交 `862a8e7` 已本地提交、尚未 push;`539de13` 为代码复查/README-zh 提交,更早本地提交见第 9 节;`cce8d94` 及之前已 push 到 origin `WangYLon/obsidian-mindmap-nextgen-html`,tag `v2.1.0`;本文档的最终同步提交在 `862a8e7` 之后):**
 
 - ✅ HTML 导出(菜单:Export as HTML;菜单项只剩这一项导出)
   - markdown 预处理:`preprocessMarkdown`(图片 base64 + 宽度、嵌入块 → `<mmng-embed data-index>` + embeds 数组、`bulletifyBareEmbeds`、普通 wikilink → a)
@@ -129,9 +129,9 @@
 - ✅ HTML 导出位置设置:`htmlExportFolder` 默认 `mindmap-html`;可手动输入或通过文件夹选择器选取;所有单文件/批量/右键导出都写入此文件夹;文件夹不存在会自动创建
 - ✅ 正文字体回退与自定义字体:导出 `font-family` 追加固定系统 fallback 栈;新增"自定义正文字体"设置(`htmlExportCustomFontEnabled` 默认 false),点击"从库中选择"用 Obsidian SuggestModal 选库内字体(库外字体需先复制进仓库);woff2/woff/ttf/otf base64 内嵌;失败回退 Obsidian 字体
 - ✅ 打印适配:打印前临时用覆盖全部内容的 viewBox 替换缩放 transform,打印后恢复;工具栏打印按钮与 Ctrl+P 均生效
-- ✅ 代码复查修正:单文件导出将渲染与写入统一包进 try/catch(右键菜单导出也能看到错误通知);两个导出命令的动态 import 增加 catch;README / README-zh 顶部互链,并校验中文版目录锚点
+- ✅ 代码复查修正:单文件导出将渲染与写入统一包进 try/catch(右键菜单导出也能看到错误通知);两个导出命令的动态 import 增加 catch;`htmlExportFolder` 含 `..` 时回退默认,避免写出仓库;README / README-zh 顶部互链,并校验中文版目录锚点
 
-**工作区**:代码与 README 改动已在 `539de13`;本文档同步后工作区干净;`GITHUB-ACTIONS-NOTES.md` 已移出工作区(以 `git status` 为准)。
+**工作区**:代码与 README 改动已在 `539de13`、`862a8e7`;本文档同步后工作区干净;`GITHUB-ACTIONS-NOTES.md` 已移出工作区(以 `git status` 为准)。
 
 ---
 
@@ -245,7 +245,7 @@
 18. **导出工具栏/命令**:展开/折叠全部直接修改 `mm.state.data` 上各节点的 `payload.fold` 后调用 `mm.renderData()`;批量导出通过 Modal 把 HTML 写入仓库文件夹默认 `mindmap-html`(同名覆盖、批内重名加 `-2`),不要改成连续触发浏览器下载。截图设置已删除,不要再从旧设置里读取。
 19. **正文字体与打印**:导出字体必须是 `[自定义字体?, Obsidian 字体, 固定系统 fallback 栈]` 顺序;自定义字体用 `htmlExportCustomFontEnabled` + `htmlExportCustomFontFile`(仓库相对路径),用 `VaultFontSuggestModal` 选库内字体,库外字体需用户先复制进仓库,读取失败只 Notice 回退、不中断导出。打印依赖 `beforeprint` 设置 viewBox、`afterprint` 恢复,不要用 `mm.fit()` 代替(按屏幕比例会裁剪)。
 20. **导出后定位**:所有导出都先写入选定仓库文件夹,再在桌面端用 `adapter.getFullPath` + `shell.showItemInFolder` 定位文件(批量只定位第一个成功文件);失败时 `app.showInFolder` 兜底,移动端跳过。不要改回纯浏览器下载,否则拿不到保存路径。
-21. **HTML 导出位置**:`htmlExportFolder` 默认为 `mindmap-html`,空值按默认处理;统一经由 `src/utilities/vault-export.ts` 的 `getHtmlExportFolder`/`ensureVaultFolder`/`writeHtmlToVault` 写入,单文件覆盖同名、批量批内重名加 `-2`。文件夹选择器是 `src/views/vault-folder-suggest.ts`;单文件导出也必须走这里。
+21. **HTML 导出位置**:`htmlExportFolder` 默认为 `mindmap-html`,空值按默认处理,包含 `..` 的越界路径回退默认;统一经由 `src/utilities/vault-export.ts` 的 `getHtmlExportFolder`/`ensureVaultFolder`/`writeHtmlToVault` 写入,单文件覆盖同名、批量批内重名加 `-2`。文件夹选择器是 `src/views/vault-folder-suggest.ts`;单文件导出也必须走这里。
 
 ---
 
@@ -302,7 +302,7 @@ git tag v2.2.0 && git push origin v2.2.0   # 触发 Actions 发布
 
 ## 9. Git 记录(本次开发相关 commit;更早为原项目 400+ 历史)
 
-> 起点:`724172b pause for export feature`;`4e85292`、`e71dc10`、`f302ae1`、`23a9be7`、`539de13` 为本地提交(尚未 push);`cce8d94` 及之前已 push;tag `v2.1.0`。
+> 起点:`724172b pause for export feature`;`4e85292`、`e71dc10`、`f302ae1`、`23a9be7`、`539de13`、`862a8e7` 为本地提交(尚未 push);`cce8d94` 及之前已 push;tag `v2.1.0`。
 > `87750f7` 被 tag `v2.0.0`。
 
 | commit | 主要涉及 |
@@ -328,9 +328,10 @@ git tag v2.2.0 && git push origin v2.2.0   # 触发 Actions 发布
 | `f302ae1` Add export folder setting, reveal in file manager, and asset cache | `htmlExportFolder` 设置与文件夹选择器、仓库文件夹写入、导出后定位、本地化资源持久缓存、README 重写 |
 | `23a9be7` Update handover notes for export location and documentation | 交接文档同步 |
 | `539de13` Harden export error handling and add Chinese README | `downloadHtml` 渲染/写入统一捕获、导出命令动态 import 捕获、新增 `README-zh.md`、中英文 README 互链 |
+| `862a8e7` Harden HTML export folder path | 导出位置根路径处理、含 `..` 的越界路径回退默认 |
 
 ---
 
 ## 10. 给下一轮模型的启动提示
 
-主题/本地化/设置项重组、工具栏、字体 fallback + 自定义字体选择器、打印整页适配、导出命令(复用笔记选择器) + 批量导出(复选框多选)、本地化资源持久缓存、导出后自动定位、HTML 导出位置设置、README(英文+中文)均已完成并验证。功能代码与 README 在本地提交 `4e85292`、`e71dc10`、`f302ae1`、`23a9be7`、`539de13`(均尚未 push);当前工作区在本文档同步后应保持干净。下一步:License、社区发布准备,升 2.2.0 并 push/tag。发布前遵守第 7 节约束并复核 CDN 常量与 `package.json`/markmap 内置版本(d3@7、markmap 0.18.12、katex 0.16.18、highlight.js 11.11.1)。
+主题/本地化/设置项重组、工具栏、字体 fallback + 自定义字体选择器、打印整页适配、导出命令(复用笔记选择器) + 批量导出(复选框多选)、本地化资源持久缓存、导出后自动定位、HTML 导出位置设置、README(英文+中文)均已完成并验证。功能代码与 README 在本地提交 `4e85292`、`e71dc10`、`f302ae1`、`23a9be7`、`539de13`、`862a8e7`(均尚未 push);当前工作区在本文档同步后应保持干净。下一步:License、社区发布准备,升 2.2.0 并 push/tag。发布前遵守第 7 节约束并复核 CDN 常量与 `package.json`/markmap 内置版本(d3@7、markmap 0.18.12、katex 0.16.18、highlight.js 11.11.1)。
