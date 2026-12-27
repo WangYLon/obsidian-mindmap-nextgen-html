@@ -3,45 +3,7 @@ import { ButtonComponent, Modal, SuggestModal, TFile } from 'obsidian'
 import { strings } from 'src/translation'
 import { leafManager } from './leaf-manager'
 import views from './views'
-
-const MINDMAP_TAG = 'mindmap'
-
-// Obsidian stores inline tags as "#mindmap" in metadataCache.tags, while
-// frontmatter tags live separately in metadataCache.frontmatter.tags (as
-// "mindmap" / "#mindmap" / arrays). Normalise both by stripping the '#'.
-const normalizeTag = (tag: string) =>
-  tag.replace(/^#/, '').toLowerCase()
-
-function hasMindmapTag(file: TFile): boolean {
-  const cache = app.metadataCache.getFileCache(file)
-  if (!cache) return false
-  const inlineTags = cache.tags?.map(tag => tag.tag) ?? []
-  const fmTags: unknown = cache.frontmatter?.tags
-  const fmList = typeof fmTags === 'string'
-    ? [fmTags]
-    : Array.isArray(fmTags)
-      ? fmTags.map(String)
-      : []
-  return [...inlineTags, ...fmList]
-    .some(tag => normalizeTag(tag) === MINDMAP_TAG)
-}
-
-function getMindmapFiles(): TFile[] {
-  return app.vault.getMarkdownFiles().filter(hasMindmapTag)
-}
-
-// Simple subsequence fuzzy match (e.g. "mp" matches "my-mindmap").
-function fuzzyMatch(text: string, query: string): boolean {
-  const haystack = text.toLowerCase()
-  const needle = query.toLowerCase()
-  let index = 0
-  for (const char of needle) {
-    index = haystack.indexOf(char, index)
-    if (index === -1) return false
-    index++
-  }
-  return true
-}
+import { hasMindmapTag, getMindmapFiles, fuzzyMatch } from './mindmap-tag'
 
 function openMindmap(file: TFile) {
   if (views.has(file)) {
@@ -54,25 +16,41 @@ function openMindmap(file: TFile) {
 
 // Picker shown by the "Open mindmap" command: notes tagged #mindmap are
 // listed by default; typing searches all notes (tag not required).
+type MindmapSuggestOptions = {
+  placeholder?: string
+  emptyState?: string
+  noMatches?: string
+  confirmUntagged?: boolean
+  onChoose?: (file: TFile) => void
+}
+
 export class MindmapSuggestModal extends SuggestModal<TFile> {
   private mindmapFiles: TFile[]
   private allFiles: TFile[]
+  private onChoose: (file: TFile) => void
+  private confirmUntagged: boolean
+  private emptyState: string
+  private noMatches: string
 
-  constructor() {
+  constructor(options: MindmapSuggestOptions = {}) {
     super(app)
     this.mindmapFiles = getMindmapFiles()
     this.allFiles = app.vault.getMarkdownFiles()
-    this.setPlaceholder(strings.mindmapModal.placeholder)
-    this.emptyStateText = strings.mindmapModal.emptyState
+    this.onChoose = options.onChoose ?? openMindmap
+    this.confirmUntagged = options.confirmUntagged ?? true
+    this.emptyState = options.emptyState ?? strings.mindmapModal.emptyState
+    this.noMatches = options.noMatches ?? strings.mindmapModal.noMatches
+    this.setPlaceholder(options.placeholder ?? strings.mindmapModal.placeholder)
+    this.emptyStateText = this.emptyState
   }
 
   getSuggestions(query: string) {
     const trimmed = query.trim()
     if (!trimmed) {
-      this.emptyStateText = strings.mindmapModal.emptyState
+      this.emptyStateText = this.emptyState
       return this.mindmapFiles
     }
-    this.emptyStateText = strings.mindmapModal.noMatches
+    this.emptyStateText = this.noMatches
     return this.allFiles.filter(file =>
       fuzzyMatch(file.basename, trimmed) || fuzzyMatch(file.path, trimmed))
   }
@@ -84,17 +62,17 @@ export class MindmapSuggestModal extends SuggestModal<TFile> {
   }
 
   onChooseSuggestion(file: TFile) {
-    if (hasMindmapTag(file)) {
-      openMindmap(file)
+    if (!this.confirmUntagged || hasMindmapTag(file)) {
+      this.onChoose(file)
       return
     }
-    new ConfirmOpenMindmapModal(file).open()
+    new ConfirmOpenMindmapModal(file, this.onChoose).open()
   }
 }
 
 // Confirmation shown when the chosen note has no #mindmap tag.
 class ConfirmOpenMindmapModal extends Modal {
-  constructor(private file: TFile) {
+  constructor(private file: TFile, private onConfirm: (file: TFile) => void) {
     super(app)
   }
 
@@ -111,7 +89,7 @@ class ConfirmOpenMindmapModal extends Modal {
       .setCta()
       .onClick(() => {
         this.close()
-        openMindmap(this.file)
+        this.onConfirm(this.file)
       })
     new ButtonComponent(buttonRow)
       .setButtonText(strings.mindmapModal.cancel)

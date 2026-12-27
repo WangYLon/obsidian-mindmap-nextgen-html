@@ -1,4 +1,4 @@
-import { Notice, TFile } from 'obsidian'
+import { Notice, TFile, normalizePath } from 'obsidian'
 
 import { globalSettings } from 'src/settings/filesystem'
 import type { HtmlExportTheme } from 'src/settings/filesystem'
@@ -29,6 +29,17 @@ const KATEX_CDN = `https://cdn.jsdelivr.net/npm/katex@${KATEX_VERSION}`
 // a fully offline export.
 const HIGHLIGHT_VERSION = '11.11.1'
 const HIGHLIGHT_CDN = `https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@${HIGHLIGHT_VERSION}`
+
+// Appended after the Obsidian / custom font so the exported page still has a
+// predictable cross-platform fallback when the original font is missing.
+const FALLBACK_FONT_STACK = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif'
+
+const CUSTOM_FONT_FORMATS: Record<string, { mime: string; format: string }> = {
+  woff2: { mime: 'font/woff2', format: 'woff2' },
+  woff: { mime: 'font/woff', format: 'woff' },
+  ttf: { mime: 'font/ttf', format: 'truetype' },
+  otf: { mime: 'font/otf', format: 'opentype' },
+}
 
 
 interface LocalizedAssets {
@@ -97,6 +108,19 @@ async function loadLocalizedAssets(): Promise<LocalizedAssets> {
   }
 }
 
+// Keep the downloaded bundles for the rest of the session: batch export would
+// otherwise re-download every asset once per exported file.
+let localizedAssetsPromise: Promise<LocalizedAssets> | null = null
+function getLocalizedAssets(): Promise<LocalizedAssets> {
+  if (!localizedAssetsPromise) {
+    localizedAssetsPromise = loadLocalizedAssets().catch(error => {
+      localizedAssetsPromise = null
+      throw error
+    })
+  }
+  return localizedAssetsPromise
+}
+
 // Avoid an inline bundle accidentally closing its own script/style tag.
 const escapeInlineScript = (js: string) =>
   js.replace(/<\/script/gi, '<\\/script')
@@ -104,7 +128,7 @@ const inlineScript = (js: string) => `<script>${escapeInlineScript(js)}</script>
 const inlineStyle = (css: string) => `<style>${css}</style>`
 
 
-export async function downloadHtml({ markdown, sourcePath, filename, title, titleAsRootNode }: ExportHtmlData) {
+export async function renderHtmlForExport({ markdown, sourcePath, title, titleAsRootNode }: ExportHtmlData): Promise<string> {
   const embeds: ExportEmbed[] = []
   const processed = await preprocessMarkdown(markdown, sourcePath, embeds)
   const theme = resolveExportTheme(globalSettings.htmlExportTheme)
@@ -113,22 +137,29 @@ export async function downloadHtml({ markdown, sourcePath, filename, title, titl
     themeCss: extractThemeCss(),
   }))
   const textFont = extractTextFont()
+  const customFont = globalSettings.htmlExportCustomFontEnabled ? await loadCustomFont() : null
+  const fontFamily = [customFont?.family, textFont, FALLBACK_FONT_STACK].filter(Boolean).join(', ')
   let localize = !!globalSettings.htmlExportLocalize
   let assets: LocalizedAssets | null = null
   if (localize) {
     try {
-      assets = await loadLocalizedAssets()
+      assets = await getLocalizedAssets()
     } catch (error) {
       console.error('[mmng-export] failed to localize assets, falling back to CDN:', error)
       new Notice(strings.notices.htmlExportLocalizeFailed)
       localize = false
     }
   }
-  const html = renderHtml({
-    markdown: processed, embeds, calloutCss, themeCss, textFont,
+  return renderHtml({
+    markdown: processed, embeds, calloutCss, themeCss, fontFamily,
+    customFontCss: customFont?.css ?? '', customFontFamily: customFont?.family ?? '',
     title, titleAsRootNode, localize, assets,
   })
-  downloadBlob(new Blob([html], { type: 'text/html' }), `${filename}.html`)
+}
+
+export async function downloadHtml(data: ExportHtmlData) {
+  const html = await renderHtmlForExport(data)
+  downloadBlob(new Blob([html], { type: 'text/html' }), `${data.filename}.html`)
 }
 
 export interface ExportEmbed {
@@ -146,6 +177,33 @@ function extractTextFont(): string {
       || body.fontFamily
   } catch {
     return ''
+  }
+}
+
+// Read a user-chosen font file from the vault and turn it into an embedded
+// @font-face rule. Failing to read it falls back to the Obsidian body font.
+async function loadCustomFont(): Promise<{ css: string; family: string } | null> {
+  const rawPath = globalSettings.htmlExportCustomFontFile?.trim() ?? ''
+  if (!rawPath) {
+    new Notice(strings.notices.htmlExportCustomFontMissing)
+    return null
+  }
+  const path = normalizePath(rawPath)
+  const extension = path.split('.').pop()?.toLowerCase() ?? ''
+  const formatInfo = CUSTOM_FONT_FORMATS[extension]
+  if (!formatInfo) {
+    new Notice(strings.notices.htmlExportCustomFontUnsupported)
+    return null
+  }
+  try {
+    const bytes = await app.vault.adapter.readBinary(path)
+    const familyName = 'MmngCustomFont'
+    const css = `@font-face { font-family: '${familyName}'; src: url(data:${formatInfo.mime};base64,${arrayBufferToBase64(bytes)}) format('${formatInfo.format}'); font-display: block; }`
+    return { css, family: `'${familyName}'` }
+  } catch (error) {
+    console.error('[mmng-export] failed to read custom font:', error)
+    new Notice(strings.notices.htmlExportCustomFontFailed)
+    return null
   }
 }
 
@@ -549,7 +607,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer) {
   return btoa(binary)
 }
 
-function renderHtml({ markdown, embeds, calloutCss, themeCss, textFont, title, titleAsRootNode, localize, assets }: Pick<ExportHtmlData, 'markdown' | 'title' | 'titleAsRootNode'> & { embeds: ExportEmbed[]; calloutCss: string; themeCss: string; textFont: string; localize: boolean; assets: LocalizedAssets | null }) {
+function renderHtml({ markdown, embeds, calloutCss, themeCss, fontFamily, customFontCss, customFontFamily, title, titleAsRootNode, localize, assets }: Pick<ExportHtmlData, 'markdown' | 'title' | 'titleAsRootNode'> & { embeds: ExportEmbed[]; calloutCss: string; themeCss: string; fontFamily: string; customFontCss: string; customFontFamily: string; localize: boolean; assets: LocalizedAssets | null }) {
   const headAssetsHtml = assets
     ? [
         inlineStyle(assets.katexCss),
@@ -567,6 +625,16 @@ function renderHtml({ markdown, embeds, calloutCss, themeCss, textFont, title, t
         `<script src="${MARKMAP_VIEW_CDN}"></script>`,
         `<script src="${MARKMAP_LIB_CDN}"></script>`,
       ].join('\n')
+  const toolbar = strings.htmlExportToolbar
+  const toolbarButton = (action: string, label: string) =>
+    `<button type="button" data-action="${action}" title="${escapeHtml(label)}">${escapeHtml(label)}</button>`
+  const toolbarHtml = '<div class="mmng-toolbar" role="toolbar">'
+    + toolbarButton('fit', toolbar.fit)
+    + toolbarButton('expand', toolbar.expandAll)
+    + toolbarButton('collapse', toolbar.collapseAll)
+    + toolbarButton('fullscreen', toolbar.fullscreen)
+    + toolbarButton('print', toolbar.print)
+    + '</div>'
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -578,8 +646,19 @@ function renderHtml({ markdown, embeds, calloutCss, themeCss, textFont, title, t
   #mindmap { display: block; width: 100vw; height: 100vh; -webkit-user-select: none; user-select: none; }
   #mindmap * { -webkit-user-select: none; user-select: none; }
   #mindmap img { -webkit-user-drag: none; }
+  .mmng-toolbar { position: fixed; top: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 6px; z-index: 10; }
+  .mmng-toolbar button { font: inherit; font-size: 12px; line-height: 1.2; padding: 6px 10px; border: 1px solid var(--mmng-border, #ccc); border-radius: 6px; background: var(--mmng-bg, #fff); color: var(--mmng-text, #222); cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+  .mmng-toolbar button:hover { background: var(--mmng-code-bg, #f5f5f5); }
+  .mmng-toolbar button:focus-visible { outline: 2px solid var(--mmng-accent, #007acc); outline-offset: 1px; }
+  @page { margin: 10mm; }
+  @media print {
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+    #mindmap { width: 100vw !important; height: 100vh !important; }
+    .mmng-toolbar { display: none !important; }
+  }
   ${themeCss}
-  ${textFont ? `body, .markmap-foreign, .mmng-embed-inline { font-family: ${textFont}; }` : ''}
+  ${customFontCss}
+  ${fontFamily ? `body, .markmap-foreign, .mmng-embed-inline { font-family: ${fontFamily}; }` : ''}
   .mmng-embed-inline { display: inline-block; text-align: left; }
   .mmng-embed-inline p { margin: 0 0 .4em; }
   .mmng-embed-inline > *:last-child { margin-bottom: 0; }
@@ -598,6 +677,7 @@ function renderHtml({ markdown, embeds, calloutCss, themeCss, textFont, title, t
 </head>
 <body>
 <svg id="mindmap"></svg>
+${toolbarHtml}
 <script>
   // embeds travel as base64 so no escaping can corrupt the generated JS
   const mmngEmbeds = JSON.parse(decodeURIComponent(escape(atob("${btoa(unescape(encodeURIComponent(JSON.stringify(embeds))))}"))));
@@ -608,6 +688,7 @@ ${headAssetsHtml}
   const rootTitle = ${toJsString(title)};
   const titleAsRootNode = ${titleAsRootNode};
   const mmngLocalize = ${localize};
+  const mmngCustomFont = ${toJsString(customFontFamily)};
   const { markmap } = window;
   const transformer = new markmap.Transformer();
   let { root, features } = transformer.transform(markdown);
@@ -766,7 +847,90 @@ ${headAssetsHtml}
   if (!customElements.get('mmng-embed')) customElements.define('mmng-embed', MmngEmbed);
 
   const mm = markmap.Markmap.create('svg#mindmap');
-  mm.setData(root).then(() => {
+
+  // ---- Toolbar ----
+  const enterFullscreenLabel = ${toJsString(toolbar.fullscreen)};
+  const exitFullscreenLabel = ${toJsString(toolbar.exitFullscreen)};
+  function setFolds(node, value) {
+    node.payload = Object.assign({}, node.payload, { fold: value });
+    if (node.children) {
+      for (let i = 0; i < node.children.length; i++) setFolds(node.children[i], value);
+    }
+  }
+  function setAllFolds(value) {
+    const data = mm.state && mm.state.data;
+    if (!data) return;
+    setFolds(data, value);
+    mm.renderData();
+  }
+  const toolbarEl = document.querySelector('.mmng-toolbar');
+  if (toolbarEl) {
+    toolbarEl.addEventListener('click', function (event) {
+      const target = event.target && event.target.closest ? event.target.closest('button[data-action]') : null;
+      if (!target) return;
+      const action = target.getAttribute('data-action');
+      if (action === 'fit') {
+        mm.fit();
+      } else if (action === 'expand') {
+        setAllFolds(0);
+      } else if (action === 'collapse') {
+        setAllFolds(1);
+      } else if (action === 'fullscreen') {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen();
+      } else if (action === 'print') {
+        preparePrint();
+        window.print();
+      }
+    });
+  }
+  const fullscreenButton = toolbarEl ? toolbarEl.querySelector('button[data-action="fullscreen"]') : null;
+  function updateFullscreenLabel() {
+    if (!fullscreenButton) return;
+    const label = document.fullscreenElement ? exitFullscreenLabel : enterFullscreenLabel;
+    fullscreenButton.textContent = label;
+    fullscreenButton.title = label;
+  }
+  document.addEventListener('fullscreenchange', updateFullscreenLabel);
+  updateFullscreenLabel();
+
+  // ---- Print layout ----
+  // Print the whole mindmap on one page regardless of the current zoom/pan:
+  // temporarily switch the SVG to a viewBox covering all content, then
+  // restore the interactive view after printing.
+  let printState = null;
+  function preparePrint() {
+    if (printState) return;
+    const rect = mm.state && mm.state.rect;
+    if (!rect) return;
+    printState = {
+      g: mm.g.attr('transform'),
+      viewBox: mm.svg.attr('viewBox'),
+      preserve: mm.svg.attr('preserveAspectRatio')
+    };
+    const pad = 12;
+    const x = rect.x1 - pad;
+    const y = rect.y1 - pad;
+    const w = Math.max(1, rect.x2 - rect.x1 + pad * 2);
+    const h = Math.max(1, rect.y2 - rect.y1 + pad * 2);
+    mm.svg.attr('viewBox', x + ' ' + y + ' ' + w + ' ' + h);
+    mm.svg.attr('preserveAspectRatio', 'xMidYMid meet');
+    mm.g.attr('transform', null);
+  }
+  function restorePrint() {
+    if (!printState) return;
+    mm.g.attr('transform', printState.g);
+    mm.svg.attr('viewBox', printState.viewBox);
+    mm.svg.attr('preserveAspectRatio', printState.preserve);
+    printState = null;
+  }
+  window.addEventListener('beforeprint', preparePrint);
+  window.addEventListener('afterprint', restorePrint);
+
+  const fontReady = mmngCustomFont && document.fonts && document.fonts.load
+    ? document.fonts.load('16px ' + mmngCustomFont).catch(function () { return []; })
+    : Promise.resolve();
+  fontReady.then(() => mm.setData(root)).then(() => {
     // Re-render once so markmap re-measures the embeds: the first layout
     // happens right after node HTML is injected, and re-running renderData
     // re-measures foreignObject scroll sizes with the embed content present.

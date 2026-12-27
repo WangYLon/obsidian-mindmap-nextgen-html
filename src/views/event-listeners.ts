@@ -8,7 +8,7 @@ import { globalSettings } from 'src/settings/filesystem'
 import { setViewCreator } from './view-creator'
 import { leafManager } from './leaf-manager'
 import { MindmapSuggestModal } from './mindmap-suggest'
-import { commandOpenByTag, commandOpenPinned, commandOpenUnpinned, fileChanged, fileOpen, fileRenamed, layoutChange, pin, start, unpin } from 'src/core/events'
+import { commandExportAllHtml, commandExportHtml, commandOpenByTag, commandOpenPinned, commandOpenUnpinned, fileChanged, fileOpen, fileRenamed, layoutChange, pin, start, unpin } from 'src/core/events'
 import Callbag from 'src/utilities/callbag'
 
 
@@ -106,6 +106,16 @@ Callbag.subscribe(commandOpenByTag, () => {
   new MindmapSuggestModal().open()
 })
 
+Callbag.subscribe(commandExportHtml, () => {
+  import('src/export/export-commands').then(({ exportMindmapAsHtml }) =>
+    exportMindmapAsHtml())
+})
+
+Callbag.subscribe(commandExportAllHtml, () => {
+  import('src/export/export-commands').then(({ exportAllMindmapsAsHtml }) =>
+    exportAllMindmapsAsHtml())
+})
+
 Callbag.subscribe(fileChanged, ({ editor, info: { file } }) => {
   file = file!
 
@@ -123,4 +133,3 @@ Callbag.subscribe(fileChanged, ({ editor, info: { file } }) => {
     view.render(file, content)
   }
 })
-

@@ -168,7 +168,6 @@ The plugin will use any of [markmap's settings](https://markmap.js.org/docs/json
 ```markdown
 ---
 markmap:
-  screenshotTextColor: #28F48D
   highlight: true
   titleAsRootNode: true
 ---
@@ -206,15 +205,6 @@ Add a background to inline markmaps to make them stand out from the rest of the 
 Frontmatter setting: `titleAsRootNode`
 
 Generate mindmaps with the title at the bottom level, so you can avoid repeating the title.
-
-
-### Screenshot settings
-
-Frontmatter settings: `screenshotTextColor`, `screenshotBgColor`
-
-Decide what colors the screenshot function will use.
-
-Take screenshots via the ["More options" menu](#more-options-menu).
 
 
 ### Markmap settings

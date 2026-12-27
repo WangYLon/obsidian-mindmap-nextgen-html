@@ -6,11 +6,6 @@ import { plugin } from 'src/core/main'
 
 export type Coloring = 'depth' | 'branch' | 'single'
 export type HtmlExportTheme = 'light' | 'dark' | 'auto'
-export enum ScreenshotBgStyle {
-  Transparent = 'transparent',
-  Color = 'color',
-  Theme = 'theme',
-}
 
 // Default settings
 export const defaultSettings: v2['settings'] = {
@@ -36,13 +31,11 @@ export const defaultSettings: v2['settings'] = {
   defaultColor: '#b58900',
   defaultThickness: '1',
 
-  screenshotBgColor: '#002b36',
-  screenshotBgStyle: ScreenshotBgStyle.Color,
-  screenshotTextColor: '#fdf6e3',
-  screenshotTextColorEnabled: false,
   htmlImageWidth: 300,
   htmlExportTheme: 'light',
   htmlExportLocalize: false,
+  htmlExportCustomFontEnabled: false,
+  htmlExportCustomFontFile: '',
   titleAsRootNode: true,
 }
 
@@ -59,8 +52,6 @@ type SettingsV2 = {
   animationDuration: number
   maxWidth: number
   highlight: boolean
-  screenshotBgColor: string
-  screenshotBgStyle: ScreenshotBgStyle
 
   depth1Color: string
   depth1Thickness: string
@@ -69,11 +60,11 @@ type SettingsV2 = {
   depth3Color: string
   depth3Thickness: string
   defaultThickness: string
-  screenshotTextColor: string
-  screenshotTextColorEnabled: boolean
   htmlImageWidth: number
   htmlExportTheme: HtmlExportTheme
   htmlExportLocalize: boolean
+  htmlExportCustomFontEnabled: boolean
+  htmlExportCustomFontFile: string
 
   coloring: Coloring
   titleAsRootNode: boolean
@@ -97,13 +88,11 @@ const useDefaultsForMissingKeys =
 
 type OmitFromFileSettings =
 | 'splitDirection'
-| 'screenshotTextColor'
-| 'screenshotTextColorEnabled'
-| 'screenshotBgStyle'
-| 'screenshotBgColor'
 | 'htmlImageWidth'
 | 'htmlExportTheme'
 | 'htmlExportLocalize'
+| 'htmlExportCustomFontEnabled'
+| 'htmlExportCustomFontFile'
 
 export type GlobalSettings = v2['settings']
 export type FileSettings = Omit<GlobalSettings, OmitFromFileSettings> & { color?: string[] }

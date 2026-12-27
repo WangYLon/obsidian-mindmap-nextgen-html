@@ -10,6 +10,8 @@ export default {
     unpinned: 'Open unpinned mindmap',
     pinned: 'Open pinned mindmap',
     openMindmap: 'Open mindmap',
+    exportHtml: 'Export mindmap as HTML',
+    exportAllHtml: 'Batch export #mindmap notes as HTML',
   },
 
   mindmapModal: {
@@ -20,6 +22,11 @@ export default {
     confirmBody: 'This note does not contain the #mindmap tag. Open it as a mindmap anyway?',
     openAnyway: 'Open anyway',
     cancel: 'Cancel',
+  },
+  htmlExportPicker: {
+    placeholder: 'Export mindmap as HTML — type to search notes',
+    emptyState: 'No notes tagged #mindmap yet. Type to search all notes.',
+    noMatches: 'No matching notes',
   },
   menu: {
     export: {
@@ -38,8 +45,42 @@ export default {
   },
   fileSettingsButton: 'Edit mindmap settings',
   blockSettingsButton: 'Edit block settings',
+  htmlExportToolbar: {
+    fit: 'Fit',
+    expandAll: 'Expand all',
+    collapseAll: 'Collapse all',
+    fullscreen: 'Fullscreen',
+    exitFullscreen: 'Exit fullscreen',
+    print: 'Print',
+  },
+  batchExportModal: {
+    title: 'Batch export mindmaps',
+    description: 'Choose any of the {count} notes tagged #mindmap to export as HTML files into this vault folder:',
+    search: 'Filter',
+    searchPlaceholder: 'Type to filter notes',
+    selected: '{count} selected',
+    selectAll: 'Select all',
+    clearSelection: 'Clear',
+    noMatches: 'No matching notes',
+    folder: 'Destination folder',
+    folderPlaceholder: 'Example: mindmap-html',
+    export: 'Export',
+    cancel: 'Cancel',
+  },
   notices: {
     htmlExportLocalizeFailed: 'Failed to download offline assets; the exported HTML will use the CDN instead.',
+    noActiveFile: 'No active Markdown file to export.',
+    exportAllEmpty: 'No notes tagged #mindmap were found.',
+    exportAllDone: 'Exported {count} HTML files to {folder}.',
+    exportAllPartial: 'Exported {count} HTML files to {folder}; {failed} failed.',
+    exportAllFailed: 'Failed to export HTML: {error}',
+    htmlExportCustomFontMissing: 'Custom font is enabled, but no font file is set; using the Obsidian body font instead.',
+    htmlExportCustomFontUnsupported: 'Unsupported font file type (use .woff2, .woff, .ttf or .otf); using the Obsidian body font instead.',
+    htmlExportCustomFontFailed: 'Failed to read the custom font file; using the Obsidian body font instead.',
+  },
+  fontPicker: {
+    placeholder: 'Select a font file from your vault',
+    emptyState: 'No supported font files found in this vault',
   },
   settings: {
     explanations: {
@@ -62,10 +103,6 @@ export default {
       thickness: {
         heading: 'Thickness',
         subHeading: 'Measured in pixels'
-      },
-      screenshots: {
-        heading: 'Screenshots',
-        subHeading: 'Choose how you want your screenshots to look',
       },
       htmlExport: {
         heading: 'HTML export',
@@ -128,17 +165,6 @@ export default {
       depth2Thickness: 'Depth 2',
       depth3Thickness: 'Depth 3',
       defaultThickness: 'Default',
-      screenshotTextColor: {
-        name: `Screenshot text ${color}`,
-        description: `Text ${color} for the screenshot. Toggle the switch on and off to disable/enable this ${color} on the screenshot`,
-      },
-      screenshotBgStyle: {
-        name: 'Screenshot background style',
-        description: `Select the background style for the screenshot, when using "${Color}" the ${color} picker value will be used`,
-        transparent: 'Transparent',
-        color: Color,
-        theme: 'Theme',
-      },
       htmlImageWidth: {
         name: 'HTML export image width',
         description: 'Default width in pixels for images in the exported HTML when no width is set on the image',
@@ -154,6 +180,13 @@ export default {
       htmlExportLocalize: {
         name: 'Localize resources (offline)',
         description: 'Download d3, markmap, KaTeX and highlight.js at export time and embed them into the HTML, so the exported file works without internet. Exporting requires a network connection.',
+      },
+      htmlExportCustomFont: {
+        name: 'Custom body font',
+        description: 'Use a font file from your vault for the exported HTML; the file is embedded so it works on other machines. Leave off to use your Obsidian body font. Supported: .woff2, .woff, .ttf, .otf.',
+        current: 'Current font: {path}',
+        notSet: 'Not set (using Obsidian body font)',
+        chooseVault: 'Choose from vault',
       },
       nodeMinHeight: {
         name: 'Node Min Height',

@@ -55,6 +55,8 @@ export const [pin, unpin] =
 export const commandOpenUnpinned = fromCommand('mindmapnextgen:unpinned', strings.commands.unpinned)
 export const commandOpenPinned = fromCommand('mindmapnextgen:pinned', strings.commands.pinned)
 export const commandOpenByTag = fromCommand('mindmapnextgen:open-by-tag', strings.commands.openMindmap)
+export const commandExportHtml = fromCommand('mindmapnextgen:export-html', strings.commands.exportHtml)
+export const commandExportAllHtml = fromCommand('mindmapnextgen:export-all-html', strings.commands.exportAllHtml)
 
 
 Callbag.subscribe(isDarkMode, isDarkMode => {

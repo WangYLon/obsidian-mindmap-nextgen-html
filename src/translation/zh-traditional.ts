@@ -3,6 +3,8 @@ export default {
     unpinned: '打開『非固定模式』思維導圖',
     pinned: '打開『固定模式』思維導圖',
     openMindmap: '打開思維導圖',
+    exportHtml: '匯出思維導圖為 HTML',
+    exportAllHtml: '批次匯出 #mindmap 筆記為 HTML',
   },
 
   mindmapModal: {
@@ -13,6 +15,11 @@ export default {
     confirmBody: '該筆記不包含 #mindmap 標籤，仍然打開為思維導圖嗎?',
     openAnyway: '仍然打開',
     cancel: '取消',
+  },
+  htmlExportPicker: {
+    placeholder: '匯出思維導圖為 HTML —— 輸入以搜尋筆記',
+    emptyState: '暫無帶 #mindmap 標籤的筆記。輸入可搜尋全部筆記。',
+    noMatches: '沒有匹配的筆記',
   },
   menu: {
     export: {
@@ -31,8 +38,42 @@ export default {
   },
   fileSettingsButton: '文件級別設置',
   blockSettingsButton: '代碼框級別設置',
+  htmlExportToolbar: {
+    fit: '適應視窗',
+    expandAll: '全部展開',
+    collapseAll: '全部摺疊',
+    fullscreen: '全螢幕',
+    exitFullscreen: '退出全螢幕',
+    print: '列印',
+  },
+  batchExportModal: {
+    title: '批次匯出思維導圖',
+    description: '從 {count} 篇帶 #mindmap 標籤的筆記中選擇要匯出的筆記，儲存到以下倉庫資料夾：',
+    search: '篩選',
+    searchPlaceholder: '輸入以篩選筆記',
+    selected: '已選 {count} 項',
+    selectAll: '全選',
+    clearSelection: '清空',
+    noMatches: '沒有匹配的筆記',
+    folder: '目標資料夾',
+    folderPlaceholder: '範例：mindmap-html',
+    export: '匯出',
+    cancel: '取消',
+  },
   notices: {
     htmlExportLocalizeFailed: '離線資源下載失敗，匯出的 HTML 將改用 CDN 連結。',
+    noActiveFile: '沒有可匯出的 Markdown 檔案。',
+    exportAllEmpty: '沒有找到帶 #mindmap 標籤的筆記。',
+    exportAllDone: '已匯出 {count} 個 HTML 檔案到 {folder}。',
+    exportAllPartial: '已匯出 {count} 個 HTML 檔案到 {folder}，{failed} 個失敗。',
+    exportAllFailed: '匯出 HTML 失敗：{error}',
+    htmlExportCustomFontMissing: '已開啟自訂字體，但未設定字體檔案路徑，將改用 Obsidian 正文字體。',
+    htmlExportCustomFontUnsupported: '不支援的字體檔案類型（支援 .woff2、.woff、.ttf、.otf），將改用 Obsidian 正文字體。',
+    htmlExportCustomFontFailed: '讀取自訂字體檔案失敗，將改用 Obsidian 正文字體。',
+  },
+  fontPicker: {
+    placeholder: '選擇庫中的字體檔案',
+    emptyState: '庫中沒有找到支援的字體檔案',
   },
   settings: {
     explanations: {
@@ -55,10 +96,6 @@ export default {
       thickness: {
         heading: '字體粗細',
         subHeading: '單位（像素）'
-      },
-      screenshots: {
-        heading: '截圖',
-        subHeading: '選擇你想要的截圖樣式',
       },
       htmlExport: {
         heading: 'HTML 匯出',
@@ -121,17 +158,6 @@ export default {
       depth2Thickness: '深度2',
       depth3Thickness: '深度3',
       defaultThickness: '默認',
-      screenshotTextColor: {
-        name: '截圖文本顏色',
-        description: '截圖文本的顏色。切換開關以禁用/啟用截圖上的此顏色',
-      },
-      screenshotBgStyle: {
-        name: '截圖背景樣式',
-        description: '選擇截圖的背景樣式, 當使用特定顏色時, 將使用選定的顏色',
-        transparent: '透明',
-        color: '顏色',
-        theme: '主題',
-      },
       htmlImageWidth: {
         name: 'HTML 匯出圖片寬度',
         description: '匯出 HTML 時, 未設定寬度的圖片使用的預設寬度(像素)',
@@ -147,6 +173,13 @@ export default {
       htmlExportLocalize: {
         name: '本地化資源（離線可用）',
         description: '匯出時下載 d3、markmap、KaTeX 與 highlight.js 並內嵌到 HTML 中，產生的頁面斷網也能開啟；匯出時需要連網。',
+      },
+      htmlExportCustomFont: {
+        name: '自訂正文字體',
+        description: '在倉庫中選擇一個字體檔案用於匯出的 HTML（會嵌入檔案，換機器也能正常顯示）。關閉則使用 Obsidian 正文字體。支援 .woff2/.woff/.ttf/.otf。',
+        current: '當前字體：{path}',
+        notSet: '未設定（使用 Obsidian 正文字體）',
+        chooseVault: '從庫中選擇',
       },
       nodeMinHeight: {
         name: '節點最小高度',

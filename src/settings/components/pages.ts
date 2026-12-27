@@ -1,5 +1,6 @@
 import { Setting } from 'obsidian'
-import { CodeBlockSettings, Coloring, FileSettings, globalSettings, GlobalSettings, ScreenshotBgStyle } from 'src/settings/filesystem'
+import { CodeBlockSettings, Coloring, FileSettings, globalSettings, GlobalSettings } from 'src/settings/filesystem'
+import { VaultFontSuggestModal } from 'src/rendering/custom-font-picker'
 import { Heading, HtmlComponent, fragment } from './various'
 import { SettingComponent, dropdown, numberText, text } from './SettingComponent'
 import { strings } from 'src/translation'
@@ -204,28 +205,6 @@ const ThicknessDefault = SettingComponent({
 
 
 
-// -- SectionScreenshots -- //
-
-const SectionScreenshotsHeading = Heading(
-  strings.settings.sectionHeadings.screenshots.heading,
-  strings.settings.sectionHeadings.screenshots.subHeading,
-)
-
-const ScreenshotTextColor = (settings: Pick<GlobalSettings, 'screenshotTextColor' | 'screenshotTextColorEnabled'>) =>
-  HtmlComponent(new Setting(createFragment())
-    .setName(strings.settings.settings.screenshotTextColor.name)
-    .setDesc(strings.settings.settings.screenshotTextColor.description)
-    .addColorPicker(colPicker => colPicker
-      .setValue(settings.screenshotTextColor)
-      .onChange(value =>
-        settings.screenshotTextColor = value ))
-    .addToggle(toggle => toggle
-      .setValue(settings.screenshotTextColorEnabled)
-      .onChange(value =>
-        settings.screenshotTextColorEnabled = value ))
-    .settingEl
-  )
-
 const HtmlImageWidth = SettingComponent({
   name: strings.settings.settings.htmlImageWidth.name,
   description: strings.settings.settings.htmlImageWidth.description,
@@ -257,25 +236,39 @@ const HtmlExportLocalize = SettingComponent({
   control: 'toggle'
 })
 
-const ScreenshotBackgroundStyle = (settings: Pick<GlobalSettings, 'screenshotBgStyle' | 'screenshotBgColor'>) =>
-  HtmlComponent(new Setting(createFragment())
-    .setName(strings.settings.settings.screenshotBgStyle.name)
-    .setDesc(strings.settings.settings.screenshotBgStyle.description)
-    .addDropdown<ScreenshotBgStyle>(dropdown => dropdown
-      .addOptions({
-        [ScreenshotBgStyle.Transparent]: strings.settings.settings.screenshotBgStyle.transparent,
-        [ScreenshotBgStyle.Color]: strings.settings.settings.screenshotBgStyle.color,
-        [ScreenshotBgStyle.Theme]: strings.settings.settings.screenshotBgStyle.theme,
+const HtmlExportCustomFont = (settings: Pick<GlobalSettings, 'htmlExportCustomFontEnabled' | 'htmlExportCustomFontFile'>) => {
+  const setting = new Setting(createFragment())
+  const updateDescription = () => {
+    const path = settings.htmlExportCustomFontFile?.trim()
+    const description = createFragment(fragment => {
+      fragment.appendText(strings.settings.settings.htmlExportCustomFont.description)
+      fragment.createEl('br')
+      fragment.createSpan({
+        text: strings.settings.settings.htmlExportCustomFont.current.replace(
+          '{path}',
+          path || strings.settings.settings.htmlExportCustomFont.notSet),
       })
-      .setValue(settings.screenshotBgStyle)
-      .onChange(value =>
-        settings.screenshotBgStyle = value ))
-    .addColorPicker(colPicker => colPicker
-      .setValue(settings.screenshotBgColor)
-      .onChange(value =>
-        settings.screenshotBgColor = value ))
-    .settingEl
-  )
+    })
+    setting.setDesc(description)
+  }
+  const selectFont = (path: string) => {
+    settings.htmlExportCustomFontFile = path
+    updateDescription()
+  }
+
+  setting
+    .setName(strings.settings.settings.htmlExportCustomFont.name)
+    .addToggle(toggle => toggle
+      .setValue(settings.htmlExportCustomFontEnabled)
+      .onChange(value => { settings.htmlExportCustomFontEnabled = value }))
+    .addButton(button => button
+      .setButtonText(strings.settings.settings.htmlExportCustomFont.chooseVault)
+      .onClick(() => {
+        new VaultFontSuggestModal(file => selectFont(file.path)).open()
+      }))
+  updateDescription()
+  return HtmlComponent(setting.settingEl)
+}
 
 // -- SectionMarkmap -- //
 
@@ -359,15 +352,11 @@ const GlobalPage = () => fragment([
     ThicknessDefault.global(),
   ]),
   fragment([
-    SectionScreenshotsHeading(),
-    ScreenshotTextColor(globalSettings),
-    ScreenshotBackgroundStyle(globalSettings),
-  ]),
-  fragment([
     SectionHtmlExportHeading(),
     HtmlImageWidth.global(),
     HtmlExportThemeSetting.global(),
     HtmlExportLocalize.global(),
+    HtmlExportCustomFont(globalSettings),
   ]),
   fragment([
     SectionMarkmapHeading(),
